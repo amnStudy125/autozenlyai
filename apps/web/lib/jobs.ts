@@ -285,6 +285,8 @@ export type JobStatus = {
   stages: string[];
   error?: string;
   video?: string;
+  /** The video is fine, but something after it went wrong (e.g. the cloud copy failed). */
+  warning?: string;
 };
 
 function readProjectState(statePath: string) {
@@ -297,7 +299,15 @@ function readProjectState(statePath: string) {
 }
 
 /** A run's state as the worker's job queue sees it (worker runner only). */
-export type QueuedRun = { state: 'queued' | 'running' | 'succeeded' | 'failed'; error?: string };
+export type QueuedRun = {
+  state: 'queued' | 'running' | 'succeeded' | 'failed';
+  error?: string;
+  /** The job's failure code, e.g. UPLOAD_FAILED. */
+  code?: string;
+};
+
+/** Failure code the worker uses when the video was made but its cloud copy failed. */
+export const UPLOAD_FAILED = 'UPLOAD_FAILED';
 
 /**
  * Progress of a run, read from its project folder. Runs started in this process are tracked
@@ -343,7 +353,19 @@ export function jobStatus(slug: string, queued?: QueuedRun | null): JobStatus | 
     };
   }
   if (stage === -1 && lastRender && !running) {
-    return { slug, status: 'done', stage: stages.length, stages, video: lastRender.video };
+    const uploadFailed = viaWorker && queued?.state === 'failed' && queued.code === UPLOAD_FAILED;
+    return {
+      slug,
+      status: 'done',
+      stage: stages.length,
+      stages,
+      video: lastRender.video,
+      ...(uploadFailed
+        ? {
+            warning: `The video is ready on this computer, but saving the cloud copy failed. Retry with: pnpm worker upload ${slug}`,
+          }
+        : {}),
+    };
   }
   if (viaWorker && !running) {
     const error =

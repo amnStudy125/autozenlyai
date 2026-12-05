@@ -145,6 +145,35 @@ export class MongoJobsRepo {
     return res.modifiedCount > 0;
   }
 
+  /**
+   * After `pnpm worker upload <slug>` saved the video again: turns the newest job for that
+   * project from failed (UPLOAD_FAILED) into succeeded with the new result. Other jobs are
+   * left alone. Returns whether a job was updated.
+   */
+  async markUploadRetried(
+    slug: string,
+    result: Record<string, unknown>,
+    now = new Date(),
+  ): Promise<boolean> {
+    const latest = await this.latestForSlug(slug);
+    if (latest?.status !== 'failed' || latest.error?.code !== 'UPLOAD_FAILED') {
+      return false;
+    }
+    const res = await this.col.updateOne(
+      { _id: latest._id, status: 'failed', 'error.code': 'UPLOAD_FAILED' },
+      {
+        $set: {
+          status: 'succeeded',
+          progress: 1,
+          result: { ...(latest.result ?? {}), slug, ...result },
+          error: null,
+          finishedAt: now,
+        },
+      },
+    );
+    return res.modifiedCount > 0;
+  }
+
   async markFailed(
     jobId: ObjectId,
     owner: string,

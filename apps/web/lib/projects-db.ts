@@ -85,7 +85,11 @@ export async function queuedRun(slug: string): Promise<QueuedRun | null> {
   const job = r ? await r.jobs.latestForSlug(slug) : null;
   if (!job) return null;
   const state = job.status === 'cancelled' ? 'failed' : job.status;
-  return { state, error: job.error?.message };
+  return {
+    state,
+    ...(job.error?.message ? { error: job.error.message } : {}),
+    ...(job.error?.code ? { code: job.error.code } : {}),
+  };
 }
 
 /** Saves a project that was just started, with its storyboard versions. */

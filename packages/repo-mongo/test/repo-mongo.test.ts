@@ -194,6 +194,43 @@ describe('MongoJobsRepo', () => {
     expect(ok).toBe(true);
   });
 
+  it('markUploadRetried turns only a failed upload job into succeeded', async () => {
+    const { db, getCol } = makeMockDb();
+    const repo = createMongoRepo(db);
+    const col = getCol(COLLECTIONS.jobs);
+    const base = {
+      _id: new ObjectId(),
+      status: 'failed',
+      result: null,
+      error: { code: 'UPLOAD_FAILED', message: 'saving failed', retryable: true },
+    };
+    col.findOne?.mockResolvedValueOnce(base);
+    const ok = await repo.jobs.markUploadRetried('web-abc123-0a1b2c', { video: 'gs://b/v.mp4' });
+    expect(ok).toBe(true);
+    const [filter, update] = col.updateOne?.mock.calls.at(-1) ?? [];
+    expect(filter).toMatchObject({
+      _id: base._id,
+      status: 'failed',
+      'error.code': 'UPLOAD_FAILED',
+    });
+    expect(update.$set).toMatchObject({
+      status: 'succeeded',
+      error: null,
+      result: { slug: 'web-abc123-0a1b2c', video: 'gs://b/v.mp4' },
+    });
+
+    col.updateOne?.mockClear();
+    col.findOne?.mockResolvedValueOnce({
+      ...base,
+      error: { code: 'STEP_FAILED', message: 'x', retryable: true },
+    });
+    expect(await repo.jobs.markUploadRetried('web-abc123-0a1b2c', {})).toBe(false);
+    col.findOne?.mockResolvedValueOnce({ ...base, status: 'succeeded', error: null });
+    expect(await repo.jobs.markUploadRetried('web-abc123-0a1b2c', {})).toBe(false);
+    expect(await repo.jobs.markUploadRetried('web-abc123-0a1b2c', {})).toBe(false);
+    expect(col.updateOne).not.toHaveBeenCalled();
+  });
+
   it('claimNext takes the oldest queued or expired job', async () => {
     const { db, getCol } = makeMockDb();
     const repo = createMongoRepo(db);

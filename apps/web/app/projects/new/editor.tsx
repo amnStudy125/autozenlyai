@@ -22,6 +22,7 @@ type JobStatus = {
   status: 'running' | 'done' | 'failed';
   stage: number;
   error?: string;
+  warning?: string;
 };
 
 type StoryboardVersion = {
@@ -134,6 +135,7 @@ export function ProjectEditor() {
   const [settings, setSettings] = useState<EditorSettings>(DEFAULT_SETTINGS);
   const [storyboard, setStoryboard] = useState<Storyboard | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const [planning, setPlanning] = useState(false);
 
   const [jobSlug, setJobSlug] = useState<string | null>(null);
@@ -204,6 +206,7 @@ export function ProjectEditor() {
         consecutiveFailures = 0;
         setGenIndex(Math.min(data.stage, GEN_STAGES.length - 1));
         if (data.status === 'done') {
+          setWarning(data.warning ?? null);
           setVideoUrl(`/api/projects/${jobSlug}/video`);
           setStep('review');
           return;
@@ -961,6 +964,12 @@ export function ProjectEditor() {
                   </li>
                 ))}
               </ol>
+
+              {warning && (
+                <p className="editor-error" role="status">
+                  {warning}
+                </p>
+              )}
 
               <div className="editor-actions">
                 {videoUrl ? (

@@ -41,7 +41,7 @@ export function uploadLimitMs(env: NodeJS.ProcessEnv): number {
  * Runs the after-run step until it finishes or `signal` aborts (lost lease or time limit),
  * whichever comes first. The step gets the combined signal and stops at its next check.
  */
-function runUntilAborted<T>(
+export function runUntilAborted<T>(
   step: (signal: AbortSignal) => Promise<T>,
   signal: AbortSignal,
   limitMs: number,

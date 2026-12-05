@@ -29,6 +29,40 @@ describe('jobStatus for worker runs', () => {
   });
 });
 
+describe('jobStatus when the cloud copy failed', () => {
+  it('shows the video as done, with a warning', () => {
+    const dir = process.env.AUTOZENLY_PROJECTS_DIR as string;
+    const slug = 'web-def456-1a2b3c';
+    mkdirSync(join(dir, slug));
+    writeFileSync(join(dir, slug, 'input.json'), '{}');
+    const steps = Object.fromEntries(
+      ['plan', 'voice', 'timing', 'images', 'compose', 'render'].map((n) => [
+        n,
+        { status: 'done' },
+      ]),
+    );
+    writeFileSync(
+      join(dir, slug, 'state.json'),
+      JSON.stringify({
+        slug,
+        steps,
+        usage: { llmCalls: 0, ttsChars: 0, sttSec: 0 },
+        renders: [{ version: 1, composeHash: 'h', video: 'output/v1.mp4' }],
+      }),
+    );
+    const failed = jobStatus(slug, {
+      state: 'failed',
+      error: 'saving failed',
+      code: 'UPLOAD_FAILED',
+    });
+    expect(failed).toMatchObject({ status: 'done', video: 'output/v1.mp4' });
+    expect(failed?.warning).toMatch(new RegExp(`cloud copy failed.*pnpm worker upload ${slug}`));
+    const ok = jobStatus(slug, { state: 'succeeded' });
+    expect(ok?.status).toBe('done');
+    expect(ok?.warning).toBeUndefined();
+  });
+});
+
 describe('runner', () => {
   it('uses the worker only when asked and a database is set', () => {
     expect(runner({})).toBe('inproc');
