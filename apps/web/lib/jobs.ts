@@ -181,11 +181,19 @@ function persistVersions(dir: string, versions: VersionEntry[], current: Storybo
   }
 }
 
+/** The two files `az make` needs, as written into the project folder. */
+export type ProjectFiles = { input: unknown; storyboard: unknown };
+
 /**
  * Validates the request and writes input.json, the edited storyboard.json and its versions
- * into a new project folder. Returns the folder name (slug).
+ * into a new project folder. Returns the folder name (slug) and the two files' contents, so a
+ * queued job can carry them to a worker on another machine.
  */
-export function writeProject(req: StartInput): { slug: string; pDir: string } {
+export function writeProject(req: StartInput): {
+  slug: string;
+  pDir: string;
+  files: ProjectFiles;
+} {
   // Validate all inputs before creating any directory on disk.
   const createdAt = new Date().toISOString();
   const input = ProjectInput.parse(
@@ -216,7 +224,7 @@ export function writeProject(req: StartInput): { slug: string; pDir: string } {
   writeFileSync(join(dir, FILES.storyboard), json(parsedStoryboard));
   persistVersions(dir, parsedVersions, parsedStoryboard);
 
-  return { slug, pDir };
+  return { slug, pDir, files: { input, storyboard: parsedStoryboard } };
 }
 
 /**

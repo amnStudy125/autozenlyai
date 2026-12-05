@@ -1,4 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { type JobHandler, StepError } from './worker';
 
 /** Same folder-name rule as the web app (apps/web/lib/jobs.ts). */
@@ -9,6 +11,8 @@ const KILL_GRACE_MS = 5_000;
 const DEFAULT_MAX_VOICE_CHARS = 1500;
 const DEFAULT_TIME_LIMIT_MS = 10 * 60 * 1000;
 const DEFAULT_UPLOAD_LIMIT_MS = 5 * 60 * 1000;
+/** Most the project files carried in one job may weigh (a storyboard is a few KB). */
+const MAX_FILES_BYTES = 1024 * 1024;
 
 /**
  * Applies the worker's own rules on top of what the queue says: a live run needs
@@ -87,7 +91,19 @@ function watchExit() {
   });
 }
 
-export type MakeVideoPayload = { slug: string; live: boolean; maxVoiceChars: number };
+/** The two files `az make` needs, carried in the job so any worker can rebuild the folder. */
+export type ProjectFiles = { input: Record<string, unknown>; storyboard: Record<string, unknown> };
+
+export type MakeVideoPayload = {
+  slug: string;
+  live: boolean;
+  maxVoiceChars: number;
+  files?: ProjectFiles;
+};
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
 
 /** Reads and checks a "render" job's payload; throws on anything unexpected. */
 export function parsePayload(payload: unknown): MakeVideoPayload {
@@ -95,11 +111,46 @@ export function parsePayload(payload: unknown): MakeVideoPayload {
   if (typeof p.slug !== 'string' || !SLUG.test(p.slug))
     throw new Error('Job has no valid project slug.');
   const cap = Number(p.maxVoiceChars);
-  return {
+  const out: MakeVideoPayload = {
     slug: p.slug,
     live: p.live === true,
     maxVoiceChars: Number.isFinite(cap) && cap > 0 ? Math.floor(cap) : 1500,
   };
+  if (p.files !== undefined && p.files !== null) {
+    const f = p.files as Record<string, unknown>;
+    if (!isPlainObject(f) || !isPlainObject(f.input) || !isPlainObject(f.storyboard))
+      throw new Error('Job has project files, but not an input and a storyboard.');
+    if (Buffer.byteLength(JSON.stringify(f)) > MAX_FILES_BYTES)
+      throw new Error('Job project files are too large.');
+    out.files = { input: f.input, storyboard: f.storyboard };
+  }
+  return out;
+}
+
+/**
+ * Makes sure `<projectsDir>/<slug>` has input.json and storyboard.json. A worker on the same
+ * computer as the web app finds them already there; a worker elsewhere (Cloud Run) writes them
+ * from the job. input.json is written last, so a folder with it is always complete.
+ * `az make` checks both files against the schemas when it reads them.
+ */
+export function prepareProjectFolder(
+  projectsDir: string,
+  p: MakeVideoPayload,
+): 'found' | 'written' {
+  const dir = join(projectsDir, p.slug);
+  if (existsSync(join(dir, 'input.json'))) return 'found';
+  if (!p.files) {
+    throw new StepError(
+      `The project folder for ${p.slug} is not on this worker and the job has no project files.`,
+      'PROJECT_MISSING',
+      false,
+    );
+  }
+  mkdirSync(dir, { recursive: true });
+  const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`;
+  writeFileSync(join(dir, 'storyboard.json'), json(p.files.storyboard));
+  writeFileSync(join(dir, 'input.json'), json(p.files.input));
+  return 'written';
 }
 
 /**
@@ -152,6 +203,7 @@ export function makeVideoHandler(opts: {
       let payload: MakeVideoPayload;
       try {
         payload = applyWorkerLimits(parsePayload(job.payload), baseEnv);
+        prepareProjectFolder(opts.projectsDir, payload);
       } catch (err) {
         reject(err);
         return;

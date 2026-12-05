@@ -1,9 +1,23 @@
 import { EventEmitter } from 'node:events';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
-import { applyWorkerLimits, makeCommand, makeVideoHandler, parsePayload } from '../src/make-video';
+import {
+  applyWorkerLimits,
+  makeCommand,
+  makeVideoHandler,
+  parsePayload,
+  prepareProjectFolder,
+} from '../src/make-video';
 
 const SLUG = 'web-abc123-0a1b2c';
+// A projects folder where SLUG already has its files (worker on the web app's computer).
+const PDIR = mkdtempSync(join(tmpdir(), 'az-worker-'));
+mkdirSync(join(PDIR, SLUG));
+writeFileSync(join(PDIR, SLUG, 'input.json'), '{}\n');
+const FILES = { input: { mode: 'topic', topic: 'Tea' }, storyboard: { title: 'Tea', scenes: [] } };
 
 describe('parsePayload', () => {
   it('accepts a valid slug and fills defaults', () => {
@@ -12,6 +26,38 @@ describe('parsePayload', () => {
   it('rejects a missing or unsafe slug', () => {
     expect(() => parsePayload({})).toThrow(/slug/);
     expect(() => parsePayload({ slug: '../etc' })).toThrow(/slug/);
+  });
+  it('keeps project files carried in the job', () => {
+    expect(parsePayload({ slug: SLUG, files: FILES }).files).toEqual(FILES);
+  });
+  it('rejects project files that are malformed or too large', () => {
+    expect(() => parsePayload({ slug: SLUG, files: { input: {} } })).toThrow(/storyboard/);
+    expect(() => parsePayload({ slug: SLUG, files: { input: [], storyboard: {} } })).toThrow();
+    const big = { input: {}, storyboard: { text: 'x'.repeat(1024 * 1024) } };
+    expect(() => parsePayload({ slug: SLUG, files: big })).toThrow(/too large/);
+  });
+});
+
+describe('prepareProjectFolder', () => {
+  const p = { slug: SLUG, live: false, maxVoiceChars: 1500 };
+  it('leaves a folder that is already there alone', () => {
+    expect(prepareProjectFolder(PDIR, { ...p, files: FILES })).toBe('found');
+    expect(readFileSync(join(PDIR, SLUG, 'input.json'), 'utf8')).toBe('{}\n');
+  });
+  it('rebuilds a missing folder from the job', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'az-worker-'));
+    expect(prepareProjectFolder(dir, { ...p, files: FILES })).toBe('written');
+    expect(JSON.parse(readFileSync(join(dir, SLUG, 'input.json'), 'utf8'))).toEqual(FILES.input);
+    expect(JSON.parse(readFileSync(join(dir, SLUG, 'storyboard.json'), 'utf8'))).toEqual(
+      FILES.storyboard,
+    );
+  });
+  it('fails without retry when the folder is missing and the job has no files', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'az-worker-'));
+    expect(() => prepareProjectFolder(dir, p)).toThrow(
+      expect.objectContaining({ code: 'PROJECT_MISSING', retryable: false }),
+    );
+    expect(existsSync(join(dir, SLUG))).toBe(false);
   });
 });
 
@@ -51,7 +97,7 @@ const job = (payload: unknown) => ({ _id: new ObjectId(), type: 'render', payloa
 describe('makeVideoHandler', () => {
   it('resolves when az make exits 0', async () => {
     const child = fakeChild();
-    const h = makeVideoHandler({ root: '/r', projectsDir: '/p', spawnFn: (() => child) as never });
+    const h = makeVideoHandler({ root: '/r', projectsDir: PDIR, spawnFn: (() => child) as never });
     const p = h({
       job: job({ slug: SLUG }),
       signal: new AbortController().signal,
@@ -61,9 +107,50 @@ describe('makeVideoHandler', () => {
     await expect(p).resolves.toEqual({ slug: SLUG });
   });
 
+  it('writes the project files before az make starts, when the folder is missing', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'az-worker-'));
+    const child = fakeChild();
+    let seenAtSpawn = false;
+    const h = makeVideoHandler({
+      root: '/r',
+      projectsDir: dir,
+      spawnFn: (() => {
+        seenAtSpawn = existsSync(join(dir, SLUG, 'input.json'));
+        return child;
+      }) as never,
+    });
+    const p = h({
+      job: job({ slug: SLUG, files: FILES }),
+      signal: new AbortController().signal,
+      progress: () => {},
+    });
+    child.emit('exit', 0, null);
+    await expect(p).resolves.toEqual({ slug: SLUG });
+    expect(seenAtSpawn).toBe(true);
+  });
+
+  it('does not start az make when the folder is missing and the job has no files', async () => {
+    let spawned = false;
+    const h = makeVideoHandler({
+      root: '/r',
+      projectsDir: mkdtempSync(join(tmpdir(), 'az-worker-')),
+      spawnFn: (() => {
+        spawned = true;
+        return fakeChild();
+      }) as never,
+    });
+    const p = h({
+      job: job({ slug: SLUG }),
+      signal: new AbortController().signal,
+      progress: () => {},
+    });
+    await expect(p).rejects.toMatchObject({ code: 'PROJECT_MISSING' });
+    expect(spawned).toBe(false);
+  });
+
   it('rejects with the last stderr line on failure', async () => {
     const child = fakeChild();
-    const h = makeVideoHandler({ root: '/r', projectsDir: '/p', spawnFn: (() => child) as never });
+    const h = makeVideoHandler({ root: '/r', projectsDir: PDIR, spawnFn: (() => child) as never });
     const p = h({
       job: job({ slug: SLUG }),
       signal: new AbortController().signal,
@@ -79,7 +166,7 @@ describe('makeVideoHandler', () => {
     const seen: string[] = [];
     const h = makeVideoHandler({
       root: '/r',
-      projectsDir: '/p',
+      projectsDir: PDIR,
       spawnFn: (() => child) as never,
       afterRun: async (slug) => {
         seen.push(slug);
@@ -103,7 +190,7 @@ describe('makeVideoHandler', () => {
     const child = fakeChild();
     const h = makeVideoHandler({
       root: '/r',
-      projectsDir: '/p',
+      projectsDir: PDIR,
       spawnFn: (() => child) as never,
       afterRun: async () => {
         throw new Error('bucket unreachable');
@@ -125,7 +212,7 @@ describe('makeVideoHandler', () => {
     let seenSignal: AbortSignal | undefined;
     const h = makeVideoHandler({
       root: '/r',
-      projectsDir: '/p',
+      projectsDir: PDIR,
       env: { AUTOZENLY_UPLOAD_TIMEOUT_MS: '30' },
       spawnFn: (() => child) as never,
       afterRun: (_slug, signal) => {
@@ -149,7 +236,7 @@ describe('makeVideoHandler', () => {
     const abort = new AbortController();
     const h = makeVideoHandler({
       root: '/r',
-      projectsDir: '/p',
+      projectsDir: PDIR,
       spawnFn: (() => child) as never,
       afterRun: () => new Promise(() => {}),
     });
@@ -164,7 +251,7 @@ describe('makeVideoHandler', () => {
     let called = false;
     const h = makeVideoHandler({
       root: '/r',
-      projectsDir: '/p',
+      projectsDir: PDIR,
       spawnFn: (() => child) as never,
       afterRun: async () => {
         called = true;
@@ -183,7 +270,7 @@ describe('makeVideoHandler', () => {
 
   it('stops the run when the lease is lost', async () => {
     const child = fakeChild();
-    const h = makeVideoHandler({ root: '/r', projectsDir: '/p', spawnFn: (() => child) as never });
+    const h = makeVideoHandler({ root: '/r', projectsDir: PDIR, spawnFn: (() => child) as never });
     const abort = new AbortController();
     const p = h({ job: job({ slug: SLUG }), signal: abort.signal, progress: () => {} });
     abort.abort();
@@ -214,7 +301,7 @@ describe('worker limits', () => {
     const child = fakeChild();
     const h = makeVideoHandler({
       root: '/r',
-      projectsDir: '/p',
+      projectsDir: PDIR,
       env: { AUTOZENLY_JOB_TIMEOUT_MS: '20' },
       spawnFn: (() => child) as never,
     });

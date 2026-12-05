@@ -7,7 +7,7 @@ import {
   ObjectId,
   type ProjectDoc,
 } from '@autozenly/repo-mongo';
-import type { QueuedRun, StartInput } from './jobs';
+import type { ProjectFiles, QueuedRun, StartInput } from './jobs';
 
 /**
  * Projects saved in MongoDB (local Docker for now). Used only when MONGODB_URI is set;
@@ -63,7 +63,7 @@ export async function projectsRepo(): Promise<MongoProjectsRepo | null> {
 export async function queueRun(
   slug: string,
   req: StartInput,
-  opts: { live: boolean; maxVoiceChars: number },
+  opts: { live: boolean; maxVoiceChars: number; files: ProjectFiles },
 ): Promise<void> {
   const r = await repos();
   if (!r) throw new Error('MONGODB_URI is not set.');
@@ -75,7 +75,14 @@ export async function queueRun(
     type: 'render',
     inputHash: slug,
     maxAttempts: 1,
-    payload: { slug, live: opts.live, maxVoiceChars: opts.maxVoiceChars },
+    // The project's files travel with the job, so a worker on another machine (Cloud Run)
+    // can rebuild the folder without sharing a disk with the web server.
+    payload: {
+      slug,
+      live: opts.live,
+      maxVoiceChars: opts.maxVoiceChars,
+      files: opts.files,
+    },
   });
 }
 

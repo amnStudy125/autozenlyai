@@ -64,33 +64,43 @@ async function main() {
   const health = startHealthServer(process.env.PORT);
 
   let stopping = false;
+  let stoppingNow = false;
   const finish = async (code: number) => {
     health?.close();
     await client.close().catch(() => {});
     process.exit(code);
   };
-  // Ctrl-C (local): finish the current job first; a second Ctrl-C exits now. process.exit runs
-  // the exit hook that stops the run.
-  process.on('SIGINT', async () => {
-    if (stopping) process.exit(130);
-    stopping = true;
-    console.log('[worker] stopping after the current job (Ctrl-C again to stop it now)');
-    await worker.stop();
-    await finish(0);
-  });
-  // SIGTERM (Docker stop, Cloud Run): only a few seconds are left, so stop the current job now,
-  // mark it failed (WORKER_STOPPED, no second spend), and exit.
-  process.on('SIGTERM', async () => {
-    if (stopping) return;
+  // Stops the current job now, marks it failed (WORKER_STOPPED, so it never stays "running"
+  // and is never spent twice), then exits. Gives up waiting after the grace time.
+  const stopNow = async (code: number) => {
+    if (stoppingNow) return;
+    stoppingNow = true;
     stopping = true;
     const n = Number(process.env.AUTOZENLY_SHUTDOWN_GRACE_MS);
     const grace = Number.isFinite(n) && n > 0 ? n : DEFAULT_SHUTDOWN_GRACE_MS;
-    console.log('[worker] SIGTERM: stopping the current job and exiting');
     await Promise.race([
       worker.stop({ now: true }),
       new Promise((r) => setTimeout(r, grace).unref()),
     ]);
-    await finish(0);
+    await finish(code);
+  };
+  // Ctrl-C (local): finish the current job first; a second Ctrl-C stops it now.
+  process.on('SIGINT', async () => {
+    if (stopping) {
+      console.log('[worker] stopping the current job now');
+      await stopNow(130);
+      return;
+    }
+    stopping = true;
+    console.log('[worker] stopping after the current job (Ctrl-C again to stop it now)');
+    await worker.stop();
+    if (!stoppingNow) await finish(0);
+  });
+  // SIGTERM (Docker stop, Cloud Run): only a few seconds are left, so stop the current job now.
+  process.on('SIGTERM', async () => {
+    if (stoppingNow) return;
+    console.log('[worker] SIGTERM: stopping the current job and exiting');
+    await stopNow(0);
   });
 }
 

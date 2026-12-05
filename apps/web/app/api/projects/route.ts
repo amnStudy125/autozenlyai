@@ -135,9 +135,9 @@ export async function POST(request: Request) {
     const runOpts = { live: status.live, maxVoiceChars: status.maxVoiceChars };
     if (runner() === 'worker') {
       // Queued for `pnpm worker`; the database must be up, or nothing would make the video.
-      const { slug } = writeProject(startInput);
+      const { slug, files } = writeProject(startInput);
       try {
-        await queueRun(slug, startInput, runOpts);
+        await queueRun(slug, startInput, { ...runOpts, files });
       } catch (err) {
         console.error(
           '[api/projects] could not queue the run:',
