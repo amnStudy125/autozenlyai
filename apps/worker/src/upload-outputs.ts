@@ -1,0 +1,66 @@
+import { readFile } from 'node:fs/promises';
+import { join, resolve, sep } from 'node:path';
+import { contentTypeFor, GcsStorage } from '@autozenly/adapters/gcs';
+
+/** The part of a project's storage this step needs: upload a file from disk, name it. */
+export type OutputStore = {
+  putFile(key: string, localPath: string, contentType?: string): Promise<void>;
+  uri(key: string): string;
+};
+
+export type UploadedOutputs = { video: string; thumbnail?: string };
+
+type RenderRecord = { version?: unknown; video?: unknown; thumbnail?: unknown };
+
+/** Where finished videos go (AUTOZENLY_GCS_BUCKET); none means keep them on local disk only. */
+export function outputBucket(env: NodeJS.ProcessEnv): string | undefined {
+  return env.AUTOZENLY_GCS_BUCKET?.trim() || undefined;
+}
+
+/** One project's folder in the bucket: projects/<slug>/output/<slug>-v1.mp4 and so on. */
+export function gcsStoreFor(bucket: string) {
+  return (slug: string): OutputStore => new GcsStorage({ bucket, prefix: `projects/${slug}` });
+}
+
+function insideDir(dir: string, key: string): string {
+  const p = resolve(join(dir, key));
+  if (!p.startsWith(dir + sep)) throw new Error(`render output escapes the project: ${key}`);
+  return p;
+}
+
+/**
+ * After `az make` succeeds, copies the newest render (video, and the thumbnail when there is
+ * one) from the project folder to cloud storage. Throws if the project has no render, so a
+ * job never reports success without a stored video.
+ */
+export async function uploadLatestRender(opts: {
+  projectsDir: string;
+  slug: string;
+  storeFor: (slug: string) => OutputStore;
+}): Promise<UploadedOutputs> {
+  const dir = resolve(opts.projectsDir, opts.slug);
+  let renders: RenderRecord[];
+  try {
+    const state = JSON.parse(await readFile(join(dir, 'state.json'), 'utf8')) as {
+      renders?: unknown;
+    };
+    renders = Array.isArray(state.renders) ? (state.renders as RenderRecord[]) : [];
+  } catch (e) {
+    throw new Error(
+      `Could not read the project's state.json: ${e instanceof Error ? e.message : String(e)}`,
+    );
+  }
+  const last = renders.at(-1);
+  if (!last || typeof last.video !== 'string') {
+    throw new Error('The run finished but the project has no rendered video to upload.');
+  }
+  const store = opts.storeFor(opts.slug);
+  const keys = [last.video, ...(typeof last.thumbnail === 'string' ? [last.thumbnail] : [])];
+  for (const key of keys) {
+    await store.putFile(key, insideDir(dir, key), contentTypeFor(key));
+  }
+  return {
+    video: store.uri(last.video),
+    ...(typeof last.thumbnail === 'string' ? { thumbnail: store.uri(last.thumbnail) } : {}),
+  };
+}

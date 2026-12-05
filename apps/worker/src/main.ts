@@ -2,6 +2,7 @@ import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { connectMongo, createMongoRepo } from '@autozenly/repo-mongo';
 import { makeVideoHandler } from './make-video';
+import { gcsStoreFor, outputBucket, uploadLatestRender } from './upload-outputs';
 import { startWorker } from './worker';
 
 /**
@@ -15,15 +16,27 @@ async function main() {
   const { db, client } = await connectMongo();
   const repo = createMongoRepo(db);
   const owner = `${hostname()}-${process.pid}`;
+  // With AUTOZENLY_GCS_BUCKET set, each finished video is also copied to Cloud Storage.
+  const bucket = outputBucket(process.env);
+  const afterRun = bucket
+    ? (slug: string) =>
+        uploadLatestRender({ projectsDir: PROJECTS_DIR, slug, storeFor: gcsStoreFor(bucket) })
+    : undefined;
   const worker = startWorker({
     store: repo.jobs,
-    handlers: { render: makeVideoHandler({ root: ROOT, projectsDir: PROJECTS_DIR }) },
+    handlers: {
+      render: makeVideoHandler({
+        root: ROOT,
+        projectsDir: PROJECTS_DIR,
+        ...(afterRun ? { afterRun } : {}),
+      }),
+    },
     // A whole video can take minutes; the heartbeat keeps extending this lease.
     leaseMs: 60_000,
     owner,
     log: (m) => console.log(`[worker] ${m}`),
   });
-  console.log(`[worker] ${owner} started`);
+  console.log(`[worker] ${owner} started${bucket ? `; videos are saved to gs://${bucket}` : ''}`);
 
   let stopping = false;
   const shutdown = async () => {

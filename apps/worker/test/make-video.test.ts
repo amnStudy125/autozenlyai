@@ -74,6 +74,72 @@ describe('makeVideoHandler', () => {
     await expect(p).rejects.toThrow('code 1): Missing DEEPGRAM_API_KEY');
   });
 
+  it('adds the after-run result (the uploaded video) to the job result', async () => {
+    const child = fakeChild();
+    const seen: string[] = [];
+    const h = makeVideoHandler({
+      root: '/r',
+      projectsDir: '/p',
+      spawnFn: (() => child) as never,
+      afterRun: async (slug) => {
+        seen.push(slug);
+        return { video: `gs://b/projects/${slug}/output/x.mp4` };
+      },
+    });
+    const p = h({
+      job: job({ slug: SLUG }),
+      signal: new AbortController().signal,
+      progress: () => {},
+    });
+    child.emit('exit', 0, null);
+    await expect(p).resolves.toEqual({
+      slug: SLUG,
+      video: `gs://b/projects/${SLUG}/output/x.mp4`,
+    });
+    expect(seen).toEqual([SLUG]);
+  });
+
+  it('fails the job when saving the finished video fails', async () => {
+    const child = fakeChild();
+    const h = makeVideoHandler({
+      root: '/r',
+      projectsDir: '/p',
+      spawnFn: (() => child) as never,
+      afterRun: async () => {
+        throw new Error('bucket unreachable');
+      },
+    });
+    const p = h({
+      job: job({ slug: SLUG }),
+      signal: new AbortController().signal,
+      progress: () => {},
+    });
+    child.emit('exit', 0, null);
+    await expect(p).rejects.toThrow('saving it failed: bucket unreachable');
+  });
+
+  it('does not run the after-run step when az make fails', async () => {
+    const child = fakeChild();
+    let called = false;
+    const h = makeVideoHandler({
+      root: '/r',
+      projectsDir: '/p',
+      spawnFn: (() => child) as never,
+      afterRun: async () => {
+        called = true;
+        return {};
+      },
+    });
+    const p = h({
+      job: job({ slug: SLUG }),
+      signal: new AbortController().signal,
+      progress: () => {},
+    });
+    child.emit('exit', 1, null);
+    await expect(p).rejects.toThrow('code 1');
+    expect(called).toBe(false);
+  });
+
   it('stops the run when the lease is lost', async () => {
     const child = fakeChild();
     const h = makeVideoHandler({ root: '/r', projectsDir: '/p', spawnFn: (() => child) as never });

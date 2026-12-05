@@ -97,6 +97,8 @@ export function makeVideoHandler(opts: {
   projectsDir: string;
   env?: NodeJS.ProcessEnv;
   spawnFn?: SpawnFn;
+  /** Runs after a successful `az make` (e.g. upload the video); its result joins the job's. */
+  afterRun?: (slug: string) => Promise<Record<string, unknown>>;
 }): JobHandler {
   const spawnFn = opts.spawnFn ?? spawn;
   return ({ job, signal }) =>
@@ -150,8 +152,19 @@ export function makeVideoHandler(opts: {
           reject(
             new Error(`The run took longer than ${Math.round(limit / 1000)} s and was stopped.`),
           );
-        else if (code === 0) resolve({ slug: payload.slug });
-        else {
+        else if (code === 0) {
+          if (!opts.afterRun) resolve({ slug: payload.slug });
+          else
+            opts.afterRun(payload.slug).then(
+              (extra) => resolve({ slug: payload.slug, ...extra }),
+              (err) =>
+                reject(
+                  new Error(
+                    `The video was made but saving it failed: ${err instanceof Error ? err.message : String(err)}`,
+                  ),
+                ),
+            );
+        } else {
           const last = stderr.trim().split('\n').at(-1);
           reject(new Error(`az make exited (${sig ?? `code ${code}`})${last ? `: ${last}` : ''}`));
         }

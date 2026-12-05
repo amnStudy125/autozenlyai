@@ -9,6 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@autozenly/adapters": "workspace:*",
     "@autozenly/repo-mongo": "workspace:*",
     "mongodb": "^6.16.0",
     "tsx": "4.23.15"
