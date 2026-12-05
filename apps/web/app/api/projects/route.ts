@@ -1,0 +1,189 @@
+import { Settings } from '@autozenly/core';
+import { Storyboard } from '@autozenly/pipeline';
+import {
+  JobBusyError,
+  jobStatus,
+  type StartInput,
+  startJob,
+  type VersionEntry,
+  writeProject,
+} from '../../../lib/jobs';
+import {
+  capError,
+  crossSiteError,
+  estimateRun,
+  isLocalRequest,
+  liveStatus,
+} from '../../../lib/live';
+import {
+  dbEnabled,
+  listProjects,
+  queuedRun,
+  queueRun,
+  runner,
+  saveStartedProject,
+} from '../../../lib/projects-db';
+
+function parseVersions(raw: unknown): VersionEntry[] | null {
+  if (!Array.isArray(raw) || raw.length > 20) return null;
+  const out: VersionEntry[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) return null;
+    const rec = item as Record<string, unknown>;
+    const version = rec.version;
+    const label = typeof rec.label === 'string' ? rec.label.trim() : '';
+    const at = typeof rec.at === 'string' ? rec.at : '';
+    if (
+      typeof version !== 'number' ||
+      !Number.isInteger(version) ||
+      version < 1 ||
+      label.length < 1 ||
+      label.length > 300 ||
+      at.length < 1 ||
+      at.length > 60
+    ) {
+      return null;
+    }
+    const sb = Storyboard.safeParse(rec.storyboard);
+    if (!sb.success) return null;
+    out.push({ version, label, at, storyboard: sb.data });
+  }
+  return out;
+}
+
+function fail(status: number, code: string, message: string) {
+  return Response.json({ error: { code, message } }, { status });
+}
+
+/**
+ * Starts a video run for an edited storyboard: live when AUTOZENLY_LIVE=1 and the keys are
+ * set, otherwise offline. Returns the project slug to poll and the run's estimate.
+ */
+export async function POST(request: Request) {
+  const crossSite = crossSiteError(request.headers);
+  if (crossSite) {
+    return Response.json({ error: { code: 'FORBIDDEN', message: crossSite } }, { status: 403 });
+  }
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return fail(400, 'BAD_REQUEST', 'Expected a JSON body.');
+  }
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    return fail(400, 'BAD_REQUEST', 'Expected a JSON object.');
+  }
+  const data = body as Record<string, unknown>;
+
+  const mode = data.mode;
+  if (mode !== 'topic' && mode !== 'notes') {
+    return fail(400, 'BAD_REQUEST', 'mode must be "topic" or "notes".');
+  }
+  const text = typeof data[mode] === 'string' ? (data[mode] as string).trim() : '';
+  const min = mode === 'topic' ? 3 : 1;
+  const max = mode === 'topic' ? 200 : 8000;
+  if (text.length < min || text.length > max) {
+    return fail(400, 'BAD_REQUEST', `${mode} must be ${min}–${max} characters.`);
+  }
+
+  const settings = Settings.safeParse(data.settings);
+  if (!settings.success) return fail(400, 'BAD_REQUEST', 'settings are not valid.');
+  const storyboard = Storyboard.safeParse(data.storyboard);
+  if (!storyboard.success) {
+    const message = storyboard.error.issues
+      .slice(0, 5)
+      .map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`)
+      .join('\n');
+    return fail(400, 'BAD_REQUEST', `storyboard is not valid:\n${message}`);
+  }
+
+  let versions: VersionEntry[] | undefined;
+  if (data.versions !== undefined) {
+    const parsedVersions = parseVersions(data.versions);
+    if (!parsedVersions) {
+      return fail(400, 'BAD_REQUEST', 'versions are not valid.');
+    }
+    versions = parsedVersions;
+  }
+
+  const status = liveStatus();
+  // Backstop only: the Host header can be spoofed. The real guard is binding to 127.0.0.1.
+  if (status.live && !isLocalRequest(request.headers)) {
+    return fail(403, 'LIVE_LOCAL_ONLY', 'Live runs can only be started from this computer.');
+  }
+  const estimate = estimateRun(storyboard.data, status);
+  const overCap = capError(estimate, status);
+  if (overCap) return fail(400, 'OVER_LIMIT', overCap);
+  if (status.live && data.confirmLive !== true) {
+    return Response.json(
+      {
+        error: {
+          code: 'CONFIRM_LIVE',
+          message: 'This run uses real credits. Confirm to go ahead.',
+        },
+        estimate,
+      },
+      { status: 409 },
+    );
+  }
+
+  try {
+    const startInput: StartInput =
+      mode === 'topic'
+        ? { mode, topic: text, settings: settings.data, storyboard: storyboard.data, versions }
+        : { mode, notes: text, settings: settings.data, storyboard: storyboard.data, versions };
+    const runOpts = { live: status.live, maxVoiceChars: status.maxVoiceChars };
+    if (runner() === 'worker') {
+      // Queued for `pnpm worker`; the database must be up, or nothing would make the video.
+      const { slug } = writeProject(startInput);
+      try {
+        await queueRun(slug, startInput, runOpts);
+      } catch (err) {
+        console.error(
+          '[api/projects] could not queue the run:',
+          err instanceof Error ? err.message : err,
+        );
+        return fail(
+          503,
+          'DB_UNAVAILABLE',
+          'Could not queue the video. Is the database running? Try: pnpm db:up',
+        );
+      }
+      return Response.json({ slug, live: status.live, estimate, queued: true }, { status: 202 });
+    }
+    const slug = startJob(startInput, runOpts);
+    // Not awaited: a slow or stopped database must never delay the run starting.
+    void saveStartedProject(slug, startInput);
+    return Response.json({ slug, live: status.live, estimate }, { status: 202 });
+  } catch (err) {
+    if (err instanceof JobBusyError) return fail(409, 'BUSY', err.message);
+    console.error('[api/projects] failed to start job:', err);
+    return fail(500, 'INTERNAL', 'Could not start the run.');
+  }
+}
+
+/** This computer's saved projects, newest first (empty when no database is set up). */
+export async function GET(request: Request) {
+  if (!dbEnabled()) return Response.json({ db: false, projects: [] });
+  // No sign-in yet, so saved projects are only listed for this computer.
+  if (!isLocalRequest(request.headers)) {
+    return fail(403, 'LOCAL_ONLY', 'Projects can only be listed on this computer.');
+  }
+  try {
+    const viaWorker = runner() === 'worker';
+    const projects = await listProjects(async (slug) =>
+      jobStatus(slug, viaWorker ? await queuedRun(slug) : undefined),
+    );
+    return Response.json({ db: true, projects }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (err) {
+    console.error(
+      '[api/projects] could not list projects:',
+      err instanceof Error ? err.message : err,
+    );
+    return fail(
+      503,
+      'DB_UNAVAILABLE',
+      'Could not reach the database. Is it running? Try: pnpm db:up',
+    );
+  }
+}

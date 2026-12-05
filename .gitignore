@@ -1,0 +1,18 @@
+node_modules/
+.pnpm-store/
+.next/
+dist/
+.turbo/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.vercel
+.DS_Store
+# Phase 1 local pipeline output (repo root only; apps/web/app/projects/ is the web route)
+/projects/
+# Background tracks you download (see README)
+music-library/
+logs/
+next-env.d.ts

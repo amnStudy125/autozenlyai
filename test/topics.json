@@ -1,0 +1,166 @@
+{
+  "about": "Test set for the pipeline. `pnpm test:pipeline` plans and checks every topic; `--scorecard` renders the 10 marked ones for the human review (8 of 10 should be postable without edits).",
+  "topics": [
+    {
+      "id": "sky-blue",
+      "topic": "Why is the sky blue?",
+      "scorecard": true,
+      "settings": { "lengthSec": 60 }
+    },
+    {
+      "id": "compound-interest",
+      "topic": "How compound interest grows your savings",
+      "scorecard": true,
+      "settings": { "lengthSec": 60, "templateId": "bold-dark", "musicMood": "inspiring" }
+    },
+    {
+      "id": "vaccines",
+      "topic": "How vaccines train your immune system",
+      "scorecard": true,
+      "settings": { "lengthSec": 60, "templateId": "chalkboard", "level": "beginner" }
+    },
+    {
+      "id": "sleep",
+      "topic": "What happens to your brain while you sleep",
+      "scorecard": true,
+      "settings": { "lengthSec": 60, "musicMood": "calm" }
+    },
+    {
+      "id": "inflation",
+      "topic": "What inflation is and why prices keep rising",
+      "scorecard": true,
+      "settings": { "lengthSec": 90, "templateId": "bold-dark", "tone": "professional" }
+    },
+    {
+      "id": "photosynthesis",
+      "topic": "How plants turn sunlight into food",
+      "scorecard": true,
+      "settings": { "lengthSec": 30, "templateId": "chalkboard" }
+    },
+    {
+      "id": "passwords",
+      "topic": "How to make a password that is hard to crack",
+      "scorecard": true,
+      "settings": { "lengthSec": 60, "templateId": "bold-dark", "musicMood": "tech" }
+    },
+    {
+      "id": "black-holes",
+      "topic": "What is a black hole?",
+      "scorecard": true,
+      "settings": { "lengthSec": 60, "tone": "fun" }
+    },
+    {
+      "id": "coffee",
+      "topic": "Why coffee wakes you up",
+      "scorecard": true,
+      "settings": { "lengthSec": 30, "musicMood": "upbeat", "tone": "fun" }
+    },
+    {
+      "id": "ai-models",
+      "topic": "How AI language models predict the next word",
+      "scorecard": true,
+      "settings": {
+        "lengthSec": 90,
+        "templateId": "bold-dark",
+        "level": "intermediate",
+        "musicMood": "tech"
+      }
+    },
+    {
+      "id": "tides",
+      "topic": "What causes ocean tides",
+      "settings": { "lengthSec": 60, "templateId": "chalkboard" }
+    },
+    {
+      "id": "credit-score",
+      "topic": "How a credit score is calculated",
+      "settings": { "lengthSec": 60, "tone": "professional" }
+    },
+    { "id": "rainbows", "topic": "How rainbows form", "settings": { "lengthSec": 30 } },
+    {
+      "id": "pomodoro",
+      "topic": "The Pomodoro technique for better focus",
+      "settings": { "lengthSec": 60, "musicMood": "upbeat" }
+    },
+    {
+      "id": "volcanoes",
+      "topic": "Why volcanoes erupt",
+      "settings": { "lengthSec": 60, "templateId": "bold-dark" }
+    },
+    {
+      "id": "internet",
+      "topic": "How data travels across the internet",
+      "settings": { "lengthSec": 90, "level": "intermediate", "musicMood": "tech" }
+    },
+    {
+      "id": "hydration",
+      "topic": "How much water you really need each day",
+      "settings": { "lengthSec": 30, "templateId": "chalkboard" }
+    },
+    {
+      "id": "stock-market",
+      "topic": "What a stock actually is",
+      "settings": { "lengthSec": 60, "templateId": "bold-dark", "tone": "simple" }
+    },
+    {
+      "id": "seasons",
+      "topic": "Why we have seasons",
+      "settings": { "lengthSec": 60, "templateId": "chalkboard" }
+    },
+    {
+      "id": "muscles",
+      "topic": "How muscles grow after exercise",
+      "settings": { "lengthSec": 60, "musicMood": "upbeat" }
+    },
+    {
+      "id": "blockchain",
+      "topic": "Blockchain explained in plain words",
+      "settings": { "lengthSec": 90, "templateId": "bold-dark", "musicMood": "tech" }
+    },
+    {
+      "id": "bees",
+      "topic": "Why bees matter for the food we eat",
+      "settings": { "lengthSec": 60, "musicMood": "calm" }
+    },
+    {
+      "id": "jet-lag",
+      "topic": "What causes jet lag and how to beat it",
+      "settings": { "lengthSec": 30, "tone": "fun" }
+    },
+    {
+      "id": "solar-panels",
+      "topic": "How solar panels make electricity",
+      "settings": { "lengthSec": 60, "templateId": "chalkboard", "level": "intermediate" }
+    },
+    {
+      "id": "budget-rule",
+      "topic": "The 50/30/20 budgeting rule",
+      "settings": { "lengthSec": 60, "templateId": "bold-dark", "tone": "professional" }
+    },
+    {
+      "id": "antibiotics",
+      "topic": "Why antibiotics don't work on viruses",
+      "settings": { "lengthSec": 60 }
+    },
+    {
+      "id": "earthquakes",
+      "topic": "How earthquakes are measured",
+      "settings": { "lengthSec": 90, "templateId": "chalkboard" }
+    },
+    {
+      "id": "habits",
+      "topic": "How habits form in the brain",
+      "settings": { "lengthSec": 60, "musicMood": "inspiring" }
+    },
+    {
+      "id": "gps",
+      "topic": "How GPS knows where you are",
+      "settings": { "lengthSec": 60, "templateId": "bold-dark", "musicMood": "tech" }
+    },
+    {
+      "id": "recycling",
+      "topic": "What really happens to your recycling",
+      "settings": { "lengthSec": 30, "templateId": "chalkboard", "musicMood": "calm" }
+    }
+  ]
+}

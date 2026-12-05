@@ -1,0 +1,20 @@
+# Local database for running AutoZenly on localhost.
+# Start: pnpm db:up   Stop: pnpm db:down   Data survives restarts (volume "autozenly-mongo").
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: autozenly-mongo
+    restart: unless-stopped
+    # Only reachable from this computer.
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - autozenly-mongo:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  autozenly-mongo:

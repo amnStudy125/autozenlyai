@@ -1,0 +1,182 @@
+import type { Storyboard } from '@autozenly/pipeline';
+import {
+  connectMongo,
+  ensureSchema,
+  MongoJobsRepo,
+  MongoProjectsRepo,
+  ObjectId,
+  type ProjectDoc,
+} from '@autozenly/repo-mongo';
+import type { QueuedRun, StartInput } from './jobs';
+
+/**
+ * Projects saved in MongoDB (local Docker for now). Used only when MONGODB_URI is set;
+ * without it the app works from the project folders alone. Database errors are logged and
+ * never stop a video run.
+ */
+
+/** Until sign-in lands, every project on this computer belongs to one local user. */
+export const LOCAL_USER_ID = new ObjectId('000000000000000000000001');
+
+type Repos = { projects: MongoProjectsRepo; jobs: MongoJobsRepo };
+const g = globalThis as unknown as { __azRepos?: Promise<Repos> };
+
+export function dbEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return Boolean(env.MONGODB_URI?.trim());
+}
+
+/**
+ * Who makes the videos: "worker" (AUTOZENLY_RUNNER=worker, needs MONGODB_URI) queues a job
+ * that `pnpm worker` picks up; otherwise the web server runs it itself.
+ */
+export function runner(env: Record<string, string | undefined> = process.env): 'worker' | 'inproc' {
+  return env.AUTOZENLY_RUNNER?.trim().toLowerCase() === 'worker' && dbEnabled(env)
+    ? 'worker'
+    : 'inproc';
+}
+
+/** The repos, connecting and creating collections and indexes once per server. */
+async function repos(): Promise<Repos | null> {
+  if (!dbEnabled()) return null;
+  g.__azRepos ??= (async () => {
+    const { db } = await connectMongo();
+    await ensureSchema(db);
+    return { projects: new MongoProjectsRepo(db), jobs: new MongoJobsRepo(db) };
+  })();
+  try {
+    return await g.__azRepos;
+  } catch (err) {
+    g.__azRepos = undefined; // Try again on the next request (e.g. after pnpm db:up).
+    throw err;
+  }
+}
+
+export async function projectsRepo(): Promise<MongoProjectsRepo | null> {
+  return (await repos())?.projects ?? null;
+}
+
+/**
+ * Worker runner: saves the project and queues one "render" job that makes the whole video.
+ * Throws if the database can't be reached, since nothing would make the video otherwise.
+ * One attempt only: steps already retry inside the run, and a second attempt could spend twice.
+ */
+export async function queueRun(
+  slug: string,
+  req: StartInput,
+  opts: { live: boolean; maxVoiceChars: number },
+): Promise<void> {
+  const r = await repos();
+  if (!r) throw new Error('MONGODB_URI is not set.');
+  const projectId = await saveProject(r.projects, slug, req);
+  await r.jobs.enqueue({
+    runId: new ObjectId(),
+    projectId,
+    userId: LOCAL_USER_ID,
+    type: 'render',
+    inputHash: slug,
+    maxAttempts: 1,
+    payload: { slug, live: opts.live, maxVoiceChars: opts.maxVoiceChars },
+  });
+}
+
+/** The worker job's state for a project folder, or null when it isn't queued. */
+export async function queuedRun(slug: string): Promise<QueuedRun | null> {
+  const r = await repos();
+  const job = r ? await r.jobs.latestForSlug(slug) : null;
+  if (!job) return null;
+  const state = job.status === 'cancelled' ? 'failed' : job.status;
+  return { state, error: job.error?.message };
+}
+
+/** Saves a project that was just started, with its storyboard versions. */
+export async function saveStartedProject(slug: string, req: StartInput): Promise<void> {
+  try {
+    const repo = await projectsRepo();
+    if (repo) await saveProject(repo, slug, req);
+  } catch (err) {
+    console.error('[db] could not save the project:', err instanceof Error ? err.message : err);
+  }
+}
+
+async function saveProject(
+  repo: MongoProjectsRepo,
+  slug: string,
+  req: StartInput,
+): Promise<ObjectId> {
+  const doc = await repo.create({
+    userId: LOCAL_USER_ID,
+    title: req.storyboard.title,
+    input:
+      req.mode === 'topic'
+        ? { mode: 'topic', topic: req.topic, notes: null }
+        : { mode: 'notes', topic: null, notes: req.notes },
+    storyboard: req.storyboard,
+    versions: (req.versions ?? []).map((v) => ({
+      version: v.version,
+      label: v.label,
+      storyboard: v.storyboard as Storyboard,
+      at: Number.isNaN(Date.parse(v.at)) ? undefined : new Date(v.at),
+    })),
+    localSlug: slug,
+  });
+  await repo.setStatus(doc._id, 'planning');
+  return doc._id;
+}
+
+export type ProjectSummary = {
+  id: string;
+  slug: string | null;
+  title: string;
+  status: 'running' | 'done' | 'failed' | 'draft';
+  scenes: number;
+  durationSec: number;
+  version: number;
+  updatedAt: string;
+};
+
+type LocalStatus = { status: 'running' | 'done' | 'failed' } | null;
+type StatusOf = (slug: string) => LocalStatus | Promise<LocalStatus>;
+
+/**
+ * Lists this computer's projects, newest first. A run's live status comes from its folder;
+ * once a run has finished, that result is written back to the database.
+ */
+export async function listProjects(statusOf: StatusOf, limit = 24): Promise<ProjectSummary[]> {
+  const repo = await projectsRepo();
+  if (!repo) return [];
+  const docs = await repo.listByUser(LOCAL_USER_ID, { limit });
+  return Promise.all(docs.map((d) => summarize(repo, d, statusOf)));
+}
+
+async function summarize(
+  repo: MongoProjectsRepo,
+  d: ProjectDoc,
+  statusOf: StatusOf,
+): Promise<ProjectSummary> {
+  let status: ProjectSummary['status'] =
+    d.status === 'ready'
+      ? 'done'
+      : d.status === 'failed'
+        ? 'failed'
+        : d.status === 'draft'
+          ? 'draft'
+          : 'running';
+  if (status === 'running' && d.localSlug) {
+    const local = (await statusOf(d.localSlug))?.status ?? 'failed';
+    if (local !== 'running') {
+      await repo.setStatus(d._id, local === 'done' ? 'ready' : 'failed');
+      status = local;
+    }
+  }
+  const scenes = d.storyboard?.scenes ?? [];
+  return {
+    id: d._id.toHexString(),
+    slug: d.localSlug ?? null,
+    title: d.title,
+    status,
+    scenes: scenes.length,
+    durationSec: Math.round(scenes.reduce((n, s) => n + (s.estDurationSec ?? 0), 0)),
+    version: d.version,
+    updatedAt: d.updatedAt.toISOString(),
+  };
+}

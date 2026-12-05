@@ -1,0 +1,127 @@
+# Project status
+
+> **This file is the source of truth.** Every person or AI agent must update it after each step: the "Now" section, the item rows, and open PRs. Read `HANDOFF.md` for how we work.
+
+## Now
+
+- **Last updated:** 2026-11-30
+- **Current phase:** Phase 3, Production on GCP (`autozenly-dev`, `us-central1`) + MongoDB Atlas (free tier)
+- **Direction (Aman, 2026-11-30):** run everything on localhost with live AI APIs; no cloud deploy yet. Plan: `/mnt/project-files/plans/local-live-plan.md` (6 steps)
+- **In progress:** local-live step 5, worker runs the videos (branch `feat/worker-runs`): with AUTOZENLY_RUNNER=worker, Generate saves the project and queues one "render" job in MongoDB; `pnpm worker` makes the video with `pnpm az make` (live runs need AUTOZENLY_LIVE=1 on the worker too and use the lower of the two voice caps, no pictures, one attempt, 10-min time limit, run stopped if the lease is lost or the worker exits). Steps 1–4 (#43, #42, #44, #47) plus #45, #46 merged. Sign-in parked on `feat/auth-signin`
+- **Next step:** step 6, Aman runs 3 live test videos on his Mac (needs Docker Desktop and his keys in .env)
+
+## Open PRs (base `dev`)
+
+- feat/live-mode: `AUTOZENLY_LIVE=1` switch, Live badge, cost estimate, per-video character cap (`AUTOZENLY_MAX_VOICE_CHARS`)
+
+## Deferred and later
+
+- Rendering needs Chromium: set `REMOTION_BROWSER_EXECUTABLE` where Remotion can't download its own (e.g. no network)
+- `GET /api/projects/[slug]/video`: no HTTP Range support yet, so video may not play inside Safari/iPhone (Aman: skip for now)
+- Job API (`/api/projects`): check storyboard settings against each other (minor); add sign-in and a rate limit before hosting
+- `/api/plan`: add sign-in and a rate limit before it calls a real LLM; confirm the Remotion licence and pass `acknowledgeRemotionLicense` to the Player (PR #38 review notes)
+
+- Human scorecard on 10 videos: after the site is live and posting to Instagram
+- Music: keep it, no Pixabay tracks for now (Aman: "later we can integrate")
+- Hero demo video on the homepage: later
+- **Fix before launch:** the homepage downloads about 8 MB of animated WebP on first load (brain-sleep alone is 1.5 MB). Lazy-load the off-screen cards and shrink the files (fewer frames, lower quality) or switch to video
+- Small engine fixes noted in reviews: cap raw type length in the mapped-visual log; rescue valid-but-unusable layouts before a repair call; keep the credit reading when the reset date is bad; shorter credit timeout; say when a key can't read credits; six duplicate ideas should use the retry
+- Vercel checks fail with "Account is blocked": unrelated, hosting is moving to AWS
+
+Legend: ✅ done · 🟡 in progress / in review · ⬜ pending · ⏸ deferred. An item is done only after code review and manual testing pass.
+
+## Phase 0: Foundation
+
+| Item                                                                                                           | Status  |
+| -------------------------------------------------------------------------------------------------------------- | ------- |
+| Empty `dev` branch                                                                                             | ✅ done |
+| pnpm + Turborepo monorepo, Biome, shared tsconfig                                                              | ✅ done |
+| `packages/core`: Storyboard schema, Timing/RenderInput types, adapter interfaces, content hash, status machine | ✅ done |
+| `apps/web` placeholder                                                                                         | ✅ done |
+| GitHub Actions CI (lint, typecheck, test, build)                                                               | ✅ done |
+| Vercel: `autozenly` project builds `dev`; old project builds only `main`                                       | ✅ done |
+
+## Phase 1: Local pipeline (engine prototype) · Gate 1: proves value
+
+Exit criteria (PRD): 10 test topics postable without edits · 60 s video renders in under 2 min · caption drift under 150 ms on 95% of words · any failed step re-runs alone · all 3 templates render every component without overflow.
+
+| Item                                                                                                 | Status                                                                                 |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| P1 Input: `new` from topic (3–200 chars) or notes file (≤8,000 chars), settings, slug folder         | ✅ done                                                                                |
+| `ideas` command: 6 ideas for a subject                                                               | ✅ done                                                                                |
+| P2 Storyboard: OpenRouter or Gemini planner, repair/retry, duration fit, clarification and refusals  | ✅ done (real run on OpenRouter; Gemini path not yet proven, free tier was overloaded) |
+| P3 Free-text scene descriptions mapped to components                                                 | ✅ done                                                                                |
+| P4 Motion graphics: thin slice of 4 components (title card, big statement, bullet list, closing CTA) | ✅ done                                                                                |
+| P4 Motion graphics: remaining 8 components                                                           | ✅ done                                                                                |
+| P5 Templates: Clean Light (system fonts until bundled fonts land)                                    | ✅ done                                                                                |
+| P5 Templates: Bold Dark, Chalkboard (Stitch style frames + token files)                              | ✅ done                                                                                |
+| P6 Voiceover: normalizer + ElevenLabs, per-scene cache, 2 concurrent requests                        | ✅ done (real ElevenLabs run; timeout fix verified in tests; not yet seen live)        |
+| P6 Credit logging and low-credit warning                                                             | ✅ done                                                                                |
+| P7 Timing: Deepgram + alignment + fallbacks; captions with safe zone; `captions.overrides.json`      | ✅ done (real Deepgram run; caption drift not yet measured)                            |
+| P8 Music: 15–20 Pixabay tracks by mood, ducking, fades                                               | 🟡 partly done (ducking, fades, library folder, built-in tracks; Pixabay to add)       |
+| P9 Render: Remotion MP4 (H.264 CRF 20, AAC 192k) + thumbnail, versioned `output/<slug>-v<N>.mp4`     | ✅ done                                                                                |
+| P10 Re-run and caching: per-step commands, `state.json`, hash skip, `--force`, lock file, logs       | ✅ done                                                                                |
+| P11 Manual editing: readable schema errors on hand-edited files                                      | ✅ done                                                                                |
+| Icons (Iconify, offline) and bundled Google Fonts                                                    | ✅ done (Lucide icons; Inter, Space Grotesk, Caveat, Kalam)                            |
+| `studio` command (Remotion Studio preview) and `status` command                                      | ✅ done                                                                                |
+| Test set: `test/topics.json` (30 topics) + `test:pipeline` automated checks                          | ✅ done                                                                                |
+| Human scorecard on 10 full videos (8 of 10 "would post")                                             | ⏸ deferred until the site is live and posting to Instagram                             |
+| First complete video with offline stand-ins                                                          | ✅ done                                                                                |
+| First complete video with real APIs (PRD week-3 checkpoint)                                          | ✅ done (28 s, 1080x1920, made in 100 s on Aman's Mac)                                 |
+
+## Phase 2: Dashboard on the local pipeline
+
+| Item                                                   | Status                           |
+| ------------------------------------------------------ | -------------------------------- |
+| Home (approved dashboard design)                       | ✅ done (PR #35)                 |
+| Project editor: idea → storyboard → generate → review  | ✅ done (PR #37)                 |
+| `@remotion/player` preview before voice credits        | ✅ done (PR #38)                 |
+| Revision chat (patch mode) + version history (last 20) | ✅ done                          |
+| `queue-inproc` background runner + status polling      | ✅ done (PR #39)                 |
+| Templates, Voices and music, Settings screens          | ✅ done                          |
+| Public homepage (approved design)                      | ✅ done (animated cards, PR #34) |
+| Beta waitlist form (saves emails)                      | ✅ done                          |
+
+## Phase 3: Production · Gate 2: proves reliability
+
+| Item                                                             | Status                           |
+| ---------------------------------------------------------------- | -------------------------------- |
+| Auth.js (Google + email magic link)                              | ⬜ pending                       |
+| MongoDB Atlas + `repo-mongo` (collections, validators, indexes)  | ✅ done (code; Atlas M0 to link) |
+| Cloudflare R2 + `storage-r2`, signed URLs                        | ⬜ pending                       |
+| Cloud Tasks queues + `queue-cloudtasks`                          | ⬜ pending                       |
+| `apps/worker` (Cloud Run) with leases and heartbeats             | 🟡 in progress (local skeleton)  |
+| `apps/renderer` (Cloud Run, Chrome + FFmpeg)                     | ⬜ pending                       |
+| Cloud Scheduler sweepers (stuck jobs, cleanup)                   | ⬜ pending                       |
+| Web API routes (projects, plan, generate, status, download, ...) | ⬜ pending                       |
+| Usage caps, rate limits                                          | ⬜ pending                       |
+| Sentry, logging, alerts, Resend emails                           | ⬜ pending                       |
+| Terraform (`infra/`), staging + production environments          | ⬜ pending                       |
+
+## Phase 4: Instagram publishing
+
+| Item                                                       | Status     |
+| ---------------------------------------------------------- | ---------- |
+| Instagram connect (OAuth, encrypted tokens, daily refresh) | ⬜ pending |
+| Publish Reels + scheduling (posts, publish queue, sweeper) | ⬜ pending |
+| Data deletion endpoint + Meta app review                   | ⬜ pending |
+
+## Phase 5: Launch
+
+| Item                                                            | Status     |
+| --------------------------------------------------------------- | ---------- |
+| Billing (Paddle or Lemon Squeezy) + webhooks                    | ⬜ pending |
+| Credits ledger + refunds on failed runs                         | ⬜ pending |
+| Plan-based caps                                                 | ⬜ pending |
+| PostHog analytics                                               | ⬜ pending |
+| Paid vendor plans (ElevenLabs, OpenRouter, Deepgram, Atlas M10) | ⬜ pending |
+| Move www.autozenlyai.com to the `autozenly` Vercel project      | ⬜ pending |
+
+## Open decisions
+
+| Decision                                     | Status                             |
+| -------------------------------------------- | ---------------------------------- |
+| Product name: AutoZenly or AutoGenly         | ⬜ pending                         |
+| GCP region: asia-south1 or us-central1       | ✅ `us-central1` (`autozenly-dev`) |
+| Billing provider: Paddle or Lemon Squeezy    | ⬜ pending                         |
+| Rate-limit store: in-memory or Upstash Redis | ⬜ pending                         |

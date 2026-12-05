@@ -1,0 +1,45 @@
+import { hostname } from 'node:os';
+import { join, resolve } from 'node:path';
+import { connectMongo, createMongoRepo } from '@autozenly/repo-mongo';
+import { makeVideoHandler } from './make-video';
+import { startWorker } from './worker';
+
+/**
+ * Local entry point (`pnpm worker`). Needs MONGODB_URI. Runs "render" jobs queued by the web
+ * app when AUTOZENLY_RUNNER=worker: each one makes a whole video with `pnpm az make`.
+ */
+// `pnpm --filter @autozenly/worker start` runs from apps/worker.
+const ROOT = resolve(process.env.AUTOZENLY_ROOT ?? join(process.cwd(), '..', '..'));
+const PROJECTS_DIR = resolve(process.env.AUTOZENLY_PROJECTS_DIR ?? join(ROOT, 'projects'));
+async function main() {
+  const { db, client } = await connectMongo();
+  const repo = createMongoRepo(db);
+  const owner = `${hostname()}-${process.pid}`;
+  const worker = startWorker({
+    store: repo.jobs,
+    handlers: { render: makeVideoHandler({ root: ROOT, projectsDir: PROJECTS_DIR }) },
+    // A whole video can take minutes; the heartbeat keeps extending this lease.
+    leaseMs: 60_000,
+    owner,
+    log: (m) => console.log(`[worker] ${m}`),
+  });
+  console.log(`[worker] ${owner} started`);
+
+  let stopping = false;
+  const shutdown = async () => {
+    // A second Ctrl-C exits now; process.exit runs the exit hook that stops the run.
+    if (stopping) process.exit(130);
+    stopping = true;
+    console.log('[worker] stopping after the current job (Ctrl-C again to stop it now)');
+    await worker.stop();
+    await client.close();
+    process.exit(0);
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
+main().catch((err) => {
+  console.error(`[worker] ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+});
