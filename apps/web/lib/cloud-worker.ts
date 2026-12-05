@@ -1,3 +1,4 @@
+import { getVercelOidcToken } from '@vercel/oidc';
 import { ExternalAccountClient, GoogleAuth } from 'google-auth-library';
 
 /**
@@ -7,7 +8,8 @@ import { ExternalAccountClient, GoogleAuth } from 'google-auth-library';
  *
  * Settings (all optional; without AUTOZENLY_WORKER_JOB nothing is started, as before):
  * - AUTOZENLY_WORKER_JOB: projects/<project>/locations/<region>/jobs/<job>
- * - On Vercel, sign in with Vercel's OIDC token (no key file):
+ * - On Vercel, sign in with Vercel's own OIDC token (no key file). The Workload Identity
+ *   provider must only accept tokens from this Vercel team and project (attribute condition).
  *   GCP_WORKLOAD_IDENTITY_PROVIDER: projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
  *   GCP_SERVICE_ACCOUNT_EMAIL: the account allowed to start the job
  * - Elsewhere (a computer with `gcloud auth application-default login`), Google's default sign-in.
@@ -35,8 +37,14 @@ export function workerJobName(env: Env = process.env): string | null {
   return name;
 }
 
-/** Gets an access token: Vercel OIDC when configured, otherwise Google's default sign-in. */
-export async function accessToken(env: Env = process.env, oidcToken?: string): Promise<string> {
+/**
+ * Gets an access token: Vercel OIDC when configured, otherwise Google's default sign-in.
+ * The Vercel token comes from Vercel's runtime (never from the incoming request).
+ */
+export async function accessToken(
+  env: Env = process.env,
+  vercelToken: () => Promise<string> = getVercelOidcToken,
+): Promise<string> {
   const provider = env.GCP_WORKLOAD_IDENTITY_PROVIDER?.trim();
   const email = env.GCP_SERVICE_ACCOUNT_EMAIL?.trim();
   if (provider || email) {
@@ -45,7 +53,7 @@ export async function accessToken(env: Env = process.env, oidcToken?: string): P
         'Set both GCP_WORKLOAD_IDENTITY_PROVIDER and GCP_SERVICE_ACCOUNT_EMAIL correctly.',
       );
     }
-    const subject = oidcToken ?? env.VERCEL_OIDC_TOKEN;
+    const subject = await vercelToken().catch(() => '');
     if (!subject) throw new Error('No Vercel OIDC token is available to sign in to Google Cloud.');
     const client = ExternalAccountClient.fromJSON({
       type: 'external_account',

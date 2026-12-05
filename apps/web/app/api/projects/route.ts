@@ -1,6 +1,6 @@
 import { Settings } from '@autozenly/core';
 import { Storyboard } from '@autozenly/pipeline';
-import { accessToken, startWorkerJob, workerJobName } from '../../../lib/cloud-worker';
+import { startWorkerJob, workerJobName } from '../../../lib/cloud-worker';
 import {
   JobBusyError,
   jobStatus,
@@ -155,21 +155,30 @@ export async function POST(request: Request) {
       // With a cloud video maker set up, start a run of it now; it stops when no videos are left.
       try {
         const jobName = workerJobName();
-        if (jobName) {
-          const oidc = request.headers.get('x-vercel-oidc-token') ?? undefined;
-          await startWorkerJob(jobName, { token: () => accessToken(process.env, oidc) });
-        }
+        if (jobName) await startWorkerJob(jobName);
       } catch (err) {
-        const reason = err instanceof Error ? err.message : String(err);
-        console.error('[api/projects] could not start the cloud video maker:', reason);
-        await failQueuedJob(jobId, `The video maker could not be started: ${reason}`).catch((e) =>
-          console.error('[api/projects] could not mark the job failed:', e),
+        // Details (which may name the project or account) go to the logs only.
+        console.error(
+          '[api/projects] could not start the cloud video maker:',
+          err instanceof Error ? err.message : err,
         );
-        return fail(
-          503,
-          'WORKER_START_FAILED',
-          'Could not start the video maker. Please try again in a minute.',
-        );
+        // A run started for an earlier video (or this start, if it timed out after Google
+        // accepted it) may already have taken the job. Then the video is being made: report
+        // success, so nobody clicks again and pays twice.
+        const failed = await failQueuedJob(
+          jobId,
+          'The video maker could not be started. Please try again in a minute.',
+        ).catch((e) => {
+          console.error('[api/projects] could not mark the job failed:', e);
+          return true;
+        });
+        if (failed) {
+          return fail(
+            503,
+            'WORKER_START_FAILED',
+            'Could not start the video maker. Please try again in a minute.',
+          );
+        }
       }
       return Response.json({ slug, live: status.live, estimate, queued: true }, { status: 202 });
     }

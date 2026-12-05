@@ -26,7 +26,7 @@ describe('workerJobName', () => {
 describe('accessToken', () => {
   it('needs both Vercel sign-in settings, well formed', async () => {
     await expect(
-      accessToken({ GCP_SERVICE_ACCOUNT_EMAIL: 'a@b.iam.gserviceaccount.com' }, 'jwt'),
+      accessToken({ GCP_SERVICE_ACCOUNT_EMAIL: 'a@b.iam.gserviceaccount.com' }, async () => 'jwt'),
     ).rejects.toThrow(/both/);
     await expect(
       accessToken(
@@ -34,18 +34,22 @@ describe('accessToken', () => {
           GCP_WORKLOAD_IDENTITY_PROVIDER: 'not-a-provider',
           GCP_SERVICE_ACCOUNT_EMAIL: 'a@b.iam.gserviceaccount.com',
         },
-        'jwt',
+        async () => 'jwt',
       ),
     ).rejects.toThrow(/both/);
   });
-  it('needs a Vercel OIDC token when Vercel sign-in is set up', async () => {
+  it("needs Vercel's own OIDC token when Vercel sign-in is set up", async () => {
+    const env = {
+      GCP_WORKLOAD_IDENTITY_PROVIDER:
+        'projects/123/locations/global/workloadIdentityPools/vercel/providers/vercel',
+      GCP_SERVICE_ACCOUNT_EMAIL: 'web@autozenly-dev.iam.gserviceaccount.com',
+    };
     await expect(
-      accessToken({
-        GCP_WORKLOAD_IDENTITY_PROVIDER:
-          'projects/123/locations/global/workloadIdentityPools/vercel/providers/vercel',
-        GCP_SERVICE_ACCOUNT_EMAIL: 'web@autozenly-dev.iam.gserviceaccount.com',
+      accessToken(env, async () => {
+        throw new Error('not on Vercel');
       }),
     ).rejects.toThrow(/OIDC token/);
+    await expect(accessToken(env, async () => '')).rejects.toThrow(/OIDC token/);
   });
 });
 

@@ -90,10 +90,14 @@ export async function queueRun(
 /** Code for a queued video whose cloud video maker could not be started. */
 export const WORKER_START_FAILED = 'WORKER_START_FAILED';
 
-/** Fails a queued job that nothing will pick up (the cloud video maker didn't start). */
-export async function failQueuedJob(jobId: ObjectId, message: string): Promise<void> {
+/**
+ * Fails a queued job that nothing will pick up (the cloud video maker didn't start). Returns
+ * false when a worker already took the job, i.e. the video is being made after all.
+ */
+export async function failQueuedJob(jobId: ObjectId, message: string): Promise<boolean> {
   const r = await repos();
-  await r?.jobs.failQueued(jobId, { code: WORKER_START_FAILED, message, retryable: true });
+  if (!r) return true;
+  return r.jobs.failQueued(jobId, { code: WORKER_START_FAILED, message, retryable: true });
 }
 
 /** The worker job's state for a project folder, or null when it isn't queued. */
