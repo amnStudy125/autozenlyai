@@ -10,3 +10,5 @@ node_modules
 !.env.example
 projects
 *.log
+music-library
+logs

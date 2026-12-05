@@ -163,3 +163,21 @@ pnpm worker
 ```
 
 It makes one video at a time with `pnpm az make`, keeps its lease alive while it works, and stops the run if it loses the lease.
+
+## Worker container (Docker)
+
+`apps/worker/Dockerfile` packages the video worker with Chrome Headless Shell (downloaded at
+build time) and Remotion's bundled ffmpeg, ready for Google Cloud Run later.
+
+```bash
+docker build -f apps/worker/Dockerfile -t autozenly-worker .
+# Run it against the local database (pnpm db:up), with project folders mounted:
+docker run --rm --network container:autozenly-mongo \
+  -e MONGODB_URI=mongodb://127.0.0.1:27017 \
+  -v "$PWD/projects:/app/projects" autozenly-worker
+```
+
+Settings come from `-e` flags (the image has no `.env`): `MONGODB_URI`, `MONGODB_DB`,
+`AUTOZENLY_GCS_BUCKET`, `AUTOZENLY_LIVE` and the API keys. The worker reads each project's
+input from `/app/projects/<slug>`, so for now the web app and the worker must share that folder.
+Build with `--platform linux/amd64` for Cloud Run.
