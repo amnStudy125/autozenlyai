@@ -116,6 +116,47 @@ describe('makeVideoHandler', () => {
     });
     child.emit('exit', 0, null);
     await expect(p).rejects.toThrow('saving it failed: bucket unreachable');
+    await expect(p).rejects.toMatchObject({ code: 'UPLOAD_FAILED' });
+    await expect(p).rejects.toThrow(`pnpm worker upload ${SLUG}`);
+  });
+
+  it('gives up on an upload that passes AUTOZENLY_UPLOAD_TIMEOUT_MS', async () => {
+    const child = fakeChild();
+    let seenSignal: AbortSignal | undefined;
+    const h = makeVideoHandler({
+      root: '/r',
+      projectsDir: '/p',
+      env: { AUTOZENLY_UPLOAD_TIMEOUT_MS: '30' },
+      spawnFn: (() => child) as never,
+      afterRun: (_slug, signal) => {
+        seenSignal = signal;
+        return new Promise(() => {}); // a stuck upload
+      },
+    });
+    const p = h({
+      job: job({ slug: SLUG }),
+      signal: new AbortController().signal,
+      progress: () => {},
+    });
+    child.emit('exit', 0, null);
+    await expect(p).rejects.toThrow(/saving it failed: it took longer than 0 s/);
+    await expect(p).rejects.toMatchObject({ code: 'UPLOAD_FAILED' });
+    expect(seenSignal?.aborted).toBe(true);
+  });
+
+  it('stops the upload when the lease is lost', async () => {
+    const child = fakeChild();
+    const abort = new AbortController();
+    const h = makeVideoHandler({
+      root: '/r',
+      projectsDir: '/p',
+      spawnFn: (() => child) as never,
+      afterRun: () => new Promise(() => {}),
+    });
+    const p = h({ job: job({ slug: SLUG }), signal: abort.signal, progress: () => {} });
+    child.emit('exit', 0, null);
+    abort.abort();
+    await expect(p).rejects.toThrow(/taken over by another worker/);
   });
 
   it('does not run the after-run step when az make fails', async () => {

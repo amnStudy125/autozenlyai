@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process';
-import type { JobHandler } from './worker';
+import { type JobHandler, StepError } from './worker';
 
 /** Same folder-name rule as the web app (apps/web/lib/jobs.ts). */
 const SLUG = /^web-[a-z0-9]+-[a-f0-9]{6}$/;
@@ -7,6 +7,7 @@ const STDERR_LIMIT = 2048;
 const KILL_GRACE_MS = 10_000;
 const DEFAULT_MAX_VOICE_CHARS = 1500;
 const DEFAULT_TIME_LIMIT_MS = 10 * 60 * 1000;
+const DEFAULT_UPLOAD_LIMIT_MS = 5 * 60 * 1000;
 
 /**
  * Applies the worker's own rules on top of what the queue says: a live run needs
@@ -28,6 +29,49 @@ export function applyWorkerLimits(p: MakeVideoPayload, env: NodeJS.ProcessEnv): 
 export function timeLimitMs(env: NodeJS.ProcessEnv): number {
   const n = Number(env.AUTOZENLY_JOB_TIMEOUT_MS);
   return Number.isFinite(n) && n > 0 ? n : DEFAULT_TIME_LIMIT_MS;
+}
+
+/** How long saving a finished video may take (AUTOZENLY_UPLOAD_TIMEOUT_MS, default 5 min). */
+export function uploadLimitMs(env: NodeJS.ProcessEnv): number {
+  const n = Number(env.AUTOZENLY_UPLOAD_TIMEOUT_MS);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_UPLOAD_LIMIT_MS;
+}
+
+/**
+ * Runs the after-run step until it finishes or `signal` aborts (lost lease or time limit),
+ * whichever comes first. The step gets the combined signal and stops at its next check.
+ */
+function runUntilAborted<T>(
+  step: (signal: AbortSignal) => Promise<T>,
+  signal: AbortSignal,
+  limitMs: number,
+): Promise<T> {
+  const both = AbortSignal.any([signal, AbortSignal.timeout(limitMs)]);
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () =>
+      reject(
+        new Error(
+          signal.aborted
+            ? 'the job was taken over by another worker'
+            : `it took longer than ${Math.round(limitMs / 1000)} s`,
+        ),
+      );
+    if (both.aborted) {
+      onAbort();
+      return;
+    }
+    both.addEventListener('abort', onAbort, { once: true });
+    step(both).then(
+      (v) => {
+        both.removeEventListener('abort', onAbort);
+        resolve(v);
+      },
+      (e) => {
+        both.removeEventListener('abort', onAbort);
+        reject(e);
+      },
+    );
+  });
 }
 
 // The run has its own process group, so it would outlive the worker. If the worker exits
@@ -98,7 +142,7 @@ export function makeVideoHandler(opts: {
   env?: NodeJS.ProcessEnv;
   spawnFn?: SpawnFn;
   /** Runs after a successful `az make` (e.g. upload the video); its result joins the job's. */
-  afterRun?: (slug: string) => Promise<Record<string, unknown>>;
+  afterRun?: (slug: string, signal: AbortSignal) => Promise<Record<string, unknown>>;
 }): JobHandler {
   const spawnFn = opts.spawnFn ?? spawn;
   return ({ job, signal }) =>
@@ -153,14 +197,16 @@ export function makeVideoHandler(opts: {
             new Error(`The run took longer than ${Math.round(limit / 1000)} s and was stopped.`),
           );
         else if (code === 0) {
-          if (!opts.afterRun) resolve({ slug: payload.slug });
+          const afterRun = opts.afterRun;
+          if (!afterRun) resolve({ slug: payload.slug });
           else
-            opts.afterRun(payload.slug).then(
+            runUntilAborted((s) => afterRun(payload.slug, s), signal, uploadLimitMs(baseEnv)).then(
               (extra) => resolve({ slug: payload.slug, ...extra }),
               (err) =>
                 reject(
-                  new Error(
-                    `The video was made but saving it failed: ${err instanceof Error ? err.message : String(err)}`,
+                  new StepError(
+                    `The video was made but saving it failed: ${err instanceof Error ? err.message : String(err)}. Retry the upload with: pnpm worker upload ${payload.slug}`,
+                    'UPLOAD_FAILED',
                   ),
                 ),
             );

@@ -25,9 +25,21 @@ export type GcsStorageOptions = {
   bucket: string;
   /** Folder inside the bucket that every key lives under, e.g. "projects/<slug>". */
   prefix?: string;
-  /** For tests: a stand-in bucket. Real runs use Application Default Credentials. */
+  /** A bucket handle to reuse (one client for many projects), or a stand-in in tests. */
   bucketHandle?: GcsBucketHandle;
 };
+
+/** How long the Cloud Storage client keeps retrying one call before giving up (seconds). */
+export const GCS_RETRY_TOTAL_SEC = 240;
+
+/**
+ * A handle on one bucket using Application Default Credentials. Create it once and pass it
+ * as `bucketHandle` so every project shares the same client.
+ */
+export function gcsBucket(name: string): GcsBucketHandle {
+  const client = new GcsClient({ retryOptions: { totalTimeout: GCS_RETRY_TOTAL_SEC } });
+  return client.bucket(name) as unknown as GcsBucketHandle;
+}
 
 /** Longest signed link we hand out (V4 signed URLs allow at most 7 days). */
 const MAX_SIGNED_URL_SEC = 7 * 24 * 60 * 60;
@@ -50,8 +62,7 @@ export class GcsStorage implements Storage {
     if (!opts.bucket.trim()) throw new Error('GcsStorage needs a bucket name.');
     this.bucketName = opts.bucket;
     this.prefix = normalizePrefix(opts.prefix ?? '');
-    this.bucket =
-      opts.bucketHandle ?? (new GcsClient().bucket(opts.bucket) as unknown as GcsBucketHandle);
+    this.bucket = opts.bucketHandle ?? gcsBucket(opts.bucket);
   }
 
   /** Object name for a key; refuses keys that are empty, absolute or climb out with "..". */

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -19,8 +19,12 @@ function fakeStore() {
 
 let dir: string;
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'az-upload-'));
+  dir = await realpath(await mkdtemp(join(tmpdir(), 'az-upload-')));
   await mkdir(join(dir, SLUG, 'output'), { recursive: true });
+  for (const v of [1, 2]) {
+    await writeFile(join(dir, SLUG, 'output', `${SLUG}-v${v}.mp4`), 'video');
+    await writeFile(join(dir, SLUG, 'output', `${SLUG}-v${v}.jpg`), 'thumb');
+  }
 });
 afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
@@ -93,6 +97,34 @@ describe('uploadLatestRender', () => {
     await expect(
       uploadLatestRender({ projectsDir: dir, slug: SLUG, storeFor: () => store }),
     ).rejects.toThrow(/escapes the project/);
+    expect(uploads).toEqual([]);
+  });
+
+  it('refuses a symlink that leads outside the project folder', async () => {
+    const outside = join(dir, 'secret.txt');
+    await writeFile(outside, 'secret');
+    await symlink(outside, join(dir, SLUG, 'output', 'link.mp4'));
+    await writeState([{ version: 1, video: 'output/link.mp4' }]);
+    const { store, uploads } = fakeStore();
+    await expect(
+      uploadLatestRender({ projectsDir: dir, slug: SLUG, storeFor: () => store }),
+    ).rejects.toThrow(/escapes the project/);
+    expect(uploads).toEqual([]);
+  });
+
+  it('stops before uploading once the signal is aborted', async () => {
+    await writeState([{ version: 1, video: `output/${SLUG}-v1.mp4` }]);
+    const { store, uploads } = fakeStore();
+    const abort = new AbortController();
+    abort.abort(new Error('time is up'));
+    await expect(
+      uploadLatestRender({
+        projectsDir: dir,
+        slug: SLUG,
+        storeFor: () => store,
+        signal: abort.signal,
+      }),
+    ).rejects.toThrow('time is up');
     expect(uploads).toEqual([]);
   });
 });

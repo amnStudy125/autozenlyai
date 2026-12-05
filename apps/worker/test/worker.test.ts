@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryJobStore } from '../src/memory-store';
-import { runOnce, startWorker } from '../src/worker';
+import { runOnce, StepError, startWorker } from '../src/worker';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -62,6 +62,25 @@ describe('runOnce', () => {
     expect(store.get(job._id)?.error).toEqual({
       code: 'STEP_FAILED',
       message: 'tts down',
+      retryable: true,
+    });
+  });
+
+  it("keeps a StepError's own failure code", async () => {
+    const store = new MemoryJobStore();
+    const job = store.add('render');
+    await runOnce({
+      store,
+      owner: 'w1',
+      handlers: {
+        render: async () => {
+          throw new StepError('saving failed', 'UPLOAD_FAILED');
+        },
+      },
+    });
+    expect(store.get(job._id)?.error).toEqual({
+      code: 'UPLOAD_FAILED',
+      message: 'saving failed',
       retryable: true,
     });
   });

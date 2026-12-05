@@ -1,6 +1,6 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
-import { contentTypeFor, GcsStorage } from '@autozenly/adapters/gcs';
+import { contentTypeFor, GcsStorage, gcsBucket } from '@autozenly/adapters/gcs';
 
 /** The part of a project's storage this step needs: upload a file from disk, name it. */
 export type OutputStore = {
@@ -19,13 +19,21 @@ export function outputBucket(env: NodeJS.ProcessEnv): string | undefined {
 
 /** One project's folder in the bucket: projects/<slug>/output/<slug>-v1.mp4 and so on. */
 export function gcsStoreFor(bucket: string) {
-  return (slug: string): OutputStore => new GcsStorage({ bucket, prefix: `projects/${slug}` });
+  // One client for every project this worker uploads.
+  const bucketHandle = gcsBucket(bucket);
+  return (slug: string): OutputStore =>
+    new GcsStorage({ bucket, prefix: `projects/${slug}`, bucketHandle });
 }
 
-function insideDir(dir: string, key: string): string {
+/** Real path of a render file; refuses paths (or symlinks) that lead outside the project. */
+async function insideDir(dir: string, key: string): Promise<string> {
   const p = resolve(join(dir, key));
   if (!p.startsWith(dir + sep)) throw new Error(`render output escapes the project: ${key}`);
-  return p;
+  const [realDir, realFile] = await Promise.all([realpath(dir), realpath(p)]);
+  if (!realFile.startsWith(realDir + sep)) {
+    throw new Error(`render output escapes the project: ${key}`);
+  }
+  return realFile;
 }
 
 /**
@@ -37,6 +45,8 @@ export async function uploadLatestRender(opts: {
   projectsDir: string;
   slug: string;
   storeFor: (slug: string) => OutputStore;
+  /** Stops before the next file once aborted (time limit or lost lease). */
+  signal?: AbortSignal;
 }): Promise<UploadedOutputs> {
   const dir = resolve(opts.projectsDir, opts.slug);
   let renders: RenderRecord[];
@@ -57,7 +67,8 @@ export async function uploadLatestRender(opts: {
   const store = opts.storeFor(opts.slug);
   const keys = [last.video, ...(typeof last.thumbnail === 'string' ? [last.thumbnail] : [])];
   for (const key of keys) {
-    await store.putFile(key, insideDir(dir, key), contentTypeFor(key));
+    opts.signal?.throwIfAborted();
+    await store.putFile(key, await insideDir(dir, key), contentTypeFor(key));
   }
   return {
     video: store.uri(last.video),

@@ -26,6 +26,18 @@ export type WorkerOptions = {
 
 export type JobOutcome = 'idle' | 'succeeded' | 'failed' | 'lost';
 
+/** A handler error with its own failure code, e.g. UPLOAD_FAILED; others are STEP_FAILED. */
+export class StepError extends Error {
+  constructor(
+    message: string,
+    readonly code: string,
+    readonly retryable = true,
+  ) {
+    super(message);
+    this.name = 'StepError';
+  }
+}
+
 const DEFAULT_LEASE_MS = 60_000;
 const DEFAULT_IDLE_MS = 1_000;
 
@@ -115,9 +127,9 @@ export async function runOnce(opts: WorkerOptions): Promise<JobOutcome> {
     } catch (err) {
       if (lost) return 'lost';
       const ok = await opts.store.markFailed(job._id, opts.owner, {
-        code: 'STEP_FAILED',
+        code: err instanceof StepError ? err.code : 'STEP_FAILED',
         message: errorMessage(err),
-        retryable: true,
+        retryable: err instanceof StepError ? err.retryable : true,
       });
       log(`job ${job._id} (${job.type}) failed: ${errorMessage(err)}`);
       return ok ? 'failed' : 'lost';
