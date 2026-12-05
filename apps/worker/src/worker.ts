@@ -24,7 +24,15 @@ export type WorkerOptions = {
   log?: (msg: string) => void;
   /** Aborted when the worker must stop now (e.g. SIGTERM): the running job is stopped and failed. */
   shutdown?: AbortSignal;
+  /**
+   * Stop by itself once no job is waiting (a Cloud Run job started for one video). Repeated
+   * database errors also end the run, so a broken worker doesn't keep running and costing.
+   */
+  exitWhenIdle?: boolean;
 };
+
+/** With exitWhenIdle, how many worker errors in a row end the run. */
+export const MAX_ERRORS_WHEN_EXITING = 5;
 
 /** Failure code for a job stopped because the worker itself was shutting down. */
 export const WORKER_STOPPED = 'WORKER_STOPPED';
@@ -168,6 +176,8 @@ export async function runOnce(opts: WorkerOptions): Promise<JobOutcome> {
 /** Runs jobs one at a time until `stop()` is called. `stop()` waits for the current job. */
 export function startWorker(opts: WorkerOptions): {
   stop: (o?: { now?: boolean }) => Promise<void>;
+  /** Settles when the worker has stopped; with exitWhenIdle, `failed` says if errors ended it. */
+  done: Promise<{ failed: boolean }>;
 } {
   if (handledTypes(opts.handlers).length === 0) {
     throw new Error('Worker has no step handlers, so it would only fail jobs. Not starting.');
@@ -179,13 +189,28 @@ export function startWorker(opts: WorkerOptions): {
 
   const shutdown = new AbortController();
   const loop = (async () => {
+    let errorsInARow = 0;
     while (!stopping) {
       let outcome: JobOutcome;
+      let errored = false;
       try {
         outcome = await runOnce({ ...opts, shutdown: shutdown.signal });
+        errorsInARow = 0;
       } catch (err) {
         log(`worker error: ${errorMessage(err)}`);
         outcome = 'idle';
+        errored = true;
+        errorsInARow += 1;
+      }
+      if (opts.exitWhenIdle && outcome === 'idle') {
+        if (!errored) {
+          log('no more jobs; stopping');
+          return { failed: false };
+        }
+        if (errorsInARow >= MAX_ERRORS_WHEN_EXITING) {
+          log(`${errorsInARow} worker errors in a row; stopping`);
+          return { failed: true };
+        }
       }
       if (outcome === 'idle' && !stopping) {
         await new Promise<void>((resolve) => {
@@ -198,6 +223,7 @@ export function startWorker(opts: WorkerOptions): {
         wake = undefined;
       }
     }
+    return { failed: false };
   })();
 
   return {
@@ -208,5 +234,6 @@ export function startWorker(opts: WorkerOptions): {
       wake?.();
       await loop;
     },
+    done: loop,
   };
 }

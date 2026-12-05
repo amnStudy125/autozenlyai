@@ -231,6 +231,17 @@ describe('MongoJobsRepo', () => {
     expect(col.updateOne).not.toHaveBeenCalled();
   });
 
+  it('failQueued fails only a job that is still queued', async () => {
+    const { db, getCol } = makeMockDb();
+    const repo = createMongoRepo(db);
+    const id = new ObjectId();
+    const error = { code: 'WORKER_START_FAILED', message: 'x', retryable: true };
+    await repo.jobs.failQueued(id, error);
+    const [filter, update] = getCol(COLLECTIONS.jobs).updateOne?.mock.calls.at(-1) ?? [];
+    expect(filter).toEqual({ _id: id, status: 'queued' });
+    expect(update.$set).toMatchObject({ status: 'failed', error, lease: null });
+  });
+
   it('claimNext takes the oldest queued or expired job', async () => {
     const { db, getCol } = makeMockDb();
     const repo = createMongoRepo(db);

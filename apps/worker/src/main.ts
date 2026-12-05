@@ -58,6 +58,9 @@ async function main() {
     leaseMs: 60_000,
     owner,
     log: (m) => console.log(`[worker] ${m}`),
+    // AUTOZENLY_EXIT_WHEN_IDLE=1 (Cloud Run job): make the waiting videos, then exit, so
+    // nothing runs (or costs) between videos. The web app starts a new run for each video.
+    exitWhenIdle: process.env.AUTOZENLY_EXIT_WHEN_IDLE === '1',
   });
   console.log(`[worker] ${owner} started${bucket ? `; videos are saved to gs://${bucket}` : ''}`);
 
@@ -102,6 +105,9 @@ async function main() {
     console.log('[worker] SIGTERM: stopping the current job and exiting');
     await stopNow(0);
   });
+  // Ends by itself only with exitWhenIdle; a signal-driven stop exits through the handlers.
+  const { failed } = await worker.done;
+  if (!stopping) await finish(failed ? 1 : 0);
 }
 
 /**

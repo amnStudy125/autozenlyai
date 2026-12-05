@@ -1,5 +1,6 @@
 import { Settings } from '@autozenly/core';
 import { Storyboard } from '@autozenly/pipeline';
+import { accessToken, startWorkerJob, workerJobName } from '../../../lib/cloud-worker';
 import {
   JobBusyError,
   jobStatus,
@@ -17,6 +18,7 @@ import {
 } from '../../../lib/live';
 import {
   dbEnabled,
+  failQueuedJob,
   listProjects,
   queuedRun,
   queueRun,
@@ -136,8 +138,9 @@ export async function POST(request: Request) {
     if (runner() === 'worker') {
       // Queued for `pnpm worker`; the database must be up, or nothing would make the video.
       const { slug, files } = writeProject(startInput);
+      let jobId: Awaited<ReturnType<typeof queueRun>>;
       try {
-        await queueRun(slug, startInput, { ...runOpts, files });
+        jobId = await queueRun(slug, startInput, { ...runOpts, files });
       } catch (err) {
         console.error(
           '[api/projects] could not queue the run:',
@@ -147,6 +150,25 @@ export async function POST(request: Request) {
           503,
           'DB_UNAVAILABLE',
           'Could not queue the video. Is the database running? Try: pnpm db:up',
+        );
+      }
+      // With a cloud video maker set up, start a run of it now; it stops when no videos are left.
+      try {
+        const jobName = workerJobName();
+        if (jobName) {
+          const oidc = request.headers.get('x-vercel-oidc-token') ?? undefined;
+          await startWorkerJob(jobName, { token: () => accessToken(process.env, oidc) });
+        }
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : String(err);
+        console.error('[api/projects] could not start the cloud video maker:', reason);
+        await failQueuedJob(jobId, `The video maker could not be started: ${reason}`).catch((e) =>
+          console.error('[api/projects] could not mark the job failed:', e),
+        );
+        return fail(
+          503,
+          'WORKER_START_FAILED',
+          'Could not start the video maker. Please try again in a minute.',
         );
       }
       return Response.json({ slug, live: status.live, estimate, queued: true }, { status: 202 });

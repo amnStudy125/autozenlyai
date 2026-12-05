@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryJobStore } from '../src/memory-store';
-import { runOnce, StepError, startWorker } from '../src/worker';
+import { MAX_ERRORS_WHEN_EXITING, runOnce, StepError, startWorker } from '../src/worker';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -258,5 +258,89 @@ describe('startWorker', () => {
     expect(store.get(job._id)?.error).toMatchObject({ code: 'WORKER_STOPPED', retryable: true });
     // The next job was never started.
     expect(store.jobs[1]?.status).toBe('queued');
+  });
+
+  it('with exitWhenIdle, makes every waiting video and then stops by itself', async () => {
+    const store = new MemoryJobStore();
+    store.add('render');
+    store.add('render');
+    const worker = startWorker({
+      store,
+      owner: 'w1',
+      idleMs: 5,
+      exitWhenIdle: true,
+      handlers: { render: async () => undefined },
+    });
+    await expect(worker.done).resolves.toEqual({ failed: false });
+    expect(store.jobs.map((j) => j.status)).toEqual(['succeeded', 'succeeded']);
+  });
+
+  it('with exitWhenIdle, stops right away when nothing is waiting', async () => {
+    const worker = startWorker({
+      store: new MemoryJobStore(),
+      owner: 'w1',
+      idleMs: 5,
+      exitWhenIdle: true,
+      handlers: { render: async () => undefined },
+    });
+    await expect(worker.done).resolves.toEqual({ failed: false });
+  });
+
+  it('with exitWhenIdle, retries a database error, then gives up after too many', async () => {
+    const store = new MemoryJobStore();
+    let calls = 0;
+    store.claimNext = async () => {
+      calls += 1;
+      throw new Error('db down');
+    };
+    const worker = startWorker({
+      store,
+      owner: 'w1',
+      idleMs: 1,
+      exitWhenIdle: true,
+      handlers: { render: async () => undefined },
+    });
+    await expect(worker.done).resolves.toEqual({ failed: true });
+    expect(calls).toBe(MAX_ERRORS_WHEN_EXITING);
+  });
+
+  it('with exitWhenIdle, one database error does not end the run', async () => {
+    const store = new MemoryJobStore();
+    const job = store.add('render');
+    const real = store.claimNext.bind(store);
+    let first = true;
+    store.claimNext = async (...args) => {
+      if (first) {
+        first = false;
+        throw new Error('blip');
+      }
+      return real(...args);
+    };
+    const worker = startWorker({
+      store,
+      owner: 'w1',
+      idleMs: 1,
+      exitWhenIdle: true,
+      handlers: { render: async () => undefined },
+    });
+    await expect(worker.done).resolves.toEqual({ failed: false });
+    expect(store.get(job._id)?.status).toBe('succeeded');
+  });
+
+  it('without exitWhenIdle, keeps waiting for jobs until stopped', async () => {
+    const worker = startWorker({
+      store: new MemoryJobStore(),
+      owner: 'w1',
+      idleMs: 5,
+      handlers: { render: async () => undefined },
+    });
+    let settled = false;
+    void worker.done.then(() => {
+      settled = true;
+    });
+    await sleep(30);
+    expect(settled).toBe(false);
+    await worker.stop();
+    expect(settled).toBe(true);
   });
 });

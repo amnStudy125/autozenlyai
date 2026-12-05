@@ -174,6 +174,22 @@ export class MongoJobsRepo {
     return res.modifiedCount > 0;
   }
 
+  /**
+   * Fails a job no worker has taken yet (e.g. the cloud worker could not be started), so it
+   * doesn't wait in the queue forever. A job a worker already claimed is left alone.
+   */
+  async failQueued(
+    jobId: ObjectId,
+    error: { code: string; message: string; retryable: boolean },
+    now = new Date(),
+  ): Promise<boolean> {
+    const res = await this.col.updateOne(
+      { _id: jobId, status: 'queued' },
+      { $set: { status: 'failed', error, lease: null, finishedAt: now } },
+    );
+    return res.modifiedCount > 0;
+  }
+
   async markFailed(
     jobId: ObjectId,
     owner: string,

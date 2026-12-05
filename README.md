@@ -178,11 +178,15 @@ docker run --rm --network container:autozenly-mongo \
 ```
 
 Settings come from `-e` flags (the image has no `.env`): `MONGODB_URI`, `MONGODB_DB`,
-`AUTOZENLY_GCS_BUCKET`, `AUTOZENLY_LIVE` and the API keys. The worker reads each project's
-input from `/app/projects/<slug>`, so for now the web app and the worker must share that folder.
+`AUTOZENLY_GCS_BUCKET`, `AUTOZENLY_LIVE` and the API keys. Each job carries the
+project's input and storyboard, so the worker rebuilds `/app/projects/<slug>` itself; it needs
+no folder shared with the web app.
 Build for Cloud Run (linux/amd64) with `pnpm worker:image`.
 
-On Cloud Run, run it as a **worker pool** (it polls the queue and needs no port). If it ever
+On Cloud Run, the cheapest way is a **job** with `AUTOZENLY_EXIT_WHEN_IDLE=1`: the web app
+starts one run after queueing each video (`AUTOZENLY_WORKER_JOB`, see `.env.example`), the run
+makes every waiting video and exits, and nothing runs or costs between videos. A
+**worker pool** (always polling, no port) also works but costs for every hour it is on. If it ever
 runs as a service instead, Cloud Run sets `PORT` and the worker answers health checks there;
 it then also needs min-instances 1 and CPU always allocated. Give it at least 2 vCPU and
 4 GiB: Chrome renders there, and `/app/projects` lives in memory.
@@ -190,4 +194,5 @@ it then also needs min-instances 1 and CPU always allocated. Give it at least 2 
 Stopping: tini is PID 1 and passes SIGTERM to the worker. On SIGTERM the worker stops the
 current video, marks its job failed with `WORKER_STOPPED` (nothing is retried automatically,
 so nothing is paid for twice) and exits within `AUTOZENLY_SHUTDOWN_GRACE_MS` (default 8 s).
-Ctrl-C when running locally still finishes the current video first.
+Ctrl-C when running locally still finishes the current video first; a second Ctrl-C stops it
+the same way as SIGTERM.

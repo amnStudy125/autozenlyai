@@ -78,6 +78,9 @@ importers:
       '@remotion/player':
         specifier: 4.0.545
         version: 4.0.545(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      google-auth-library:
+        specifier: 11.3.4
+        version: 11.3.4
       next:
         specifier: 16.4.6
         version: 16.4.6(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
