@@ -30,11 +30,21 @@ export function videoObject(uri: string, slug: string, env: Env = process.env): 
   return object;
 }
 
+// One client per bucket for the life of the server process.
+const stores = new Map<string, GcsStorage>();
+function storeFor(bucket: string, env: Env): GcsStorage {
+  let store = stores.get(bucket);
+  if (!store) {
+    const authClient = vercelAuthClient(env) ?? undefined;
+    store = new GcsStorage({ bucket, bucketHandle: gcsBucket(bucket, { authClient }) });
+    stores.set(bucket, store);
+  }
+  return store;
+}
+
 /** A short-lived link to a video in the private bucket. */
 export async function signedVideoUrl(object: string, env: Env = process.env): Promise<string> {
   const bucket = env.AUTOZENLY_GCS_BUCKET?.trim();
   if (!bucket) throw new Error('AUTOZENLY_GCS_BUCKET is not set.');
-  const authClient = vercelAuthClient(env) ?? undefined;
-  const store = new GcsStorage({ bucket, bucketHandle: gcsBucket(bucket, { authClient }) });
-  return store.signedUrl(object, LINK_TTL_SEC);
+  return storeFor(bucket, env).signedUrl(object, LINK_TTL_SEC);
 }

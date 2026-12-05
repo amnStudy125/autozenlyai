@@ -9,8 +9,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   if (runner() === 'worker') {
     try {
       const queued = await queuedRun(slug);
-      // No project folder here (the video is made in the cloud): the job alone has the status.
-      status = jobStatus(slug, queued) ?? (queued ? cloudJobStatus(slug, queued) : null);
+      const local = jobStatus(slug, queued);
+      const finished = queued?.state === 'succeeded' || queued?.state === 'failed';
+      // A folder here without a finished render (e.g. the copy this Vercel instance wrote when
+      // the video was queued, while it was made on Cloud Run) can't tell how the job ended: the
+      // job can. With no folder at all, the job alone has the status.
+      status =
+        queued && (finished ? local?.status !== 'done' : !local)
+          ? cloudJobStatus(slug, queued)
+          : local;
     } catch {
       return Response.json(
         { error: { code: 'DB_UNAVAILABLE', message: 'Could not reach the database.' } },

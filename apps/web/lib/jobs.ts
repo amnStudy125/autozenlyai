@@ -334,7 +334,7 @@ export function cloudJobStatus(slug: string, queued: QueuedRun): JobStatus {
   if (queued.state === 'queued' || queued.state === 'running') {
     return { slug, status: 'running', stage: 0, stages };
   }
-  if (queued.state === 'succeeded' || (queued.code === UPLOAD_FAILED && queued.video)) {
+  if (queued.state === 'succeeded') {
     if (queued.video) {
       // Same shape as a local render (output/<file>); the bucket address stays on the server.
       const file = queued.video.split('/').at(-1) ?? '';

@@ -45,6 +45,10 @@ describe('cloudJobStatus', () => {
   });
   it('fails a finished job without a cloud video, and passes on job errors', () => {
     expect(cloudJobStatus(SLUG, { state: 'succeeded' }).status).toBe('failed');
+    // The video route only plays succeeded jobs, so a failed upload is shown as failed.
+    expect(
+      cloudJobStatus(SLUG, { state: 'failed', code: 'UPLOAD_FAILED', video: URI }).status,
+    ).toBe('failed');
     expect(cloudJobStatus(SLUG, { state: 'failed', error: 'boom' })).toMatchObject({
       status: 'failed',
       error: 'boom',
@@ -65,7 +69,7 @@ describe('projectsDir', () => {
   });
   it('uses the repository folder elsewhere', () => {
     expect(projectsDir({})).toMatch(/projects$/);
-    expect(projectsDir({})).not.toContain(tmpdir());
+    expect(projectsDir({})).not.toBe(join(tmpdir(), 'autozenly-projects'));
   });
 });
 

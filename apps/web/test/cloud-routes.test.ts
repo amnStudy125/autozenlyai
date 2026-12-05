@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The status and video routes for a video made in the cloud: no project folder on this server.
@@ -16,7 +19,13 @@ vi.mock('../lib/cloud-video', async (orig) => ({
   ...(await orig<typeof import('../lib/cloud-video')>()),
   signedVideoUrl: m.signedVideoUrl,
 }));
-process.env.AUTOZENLY_PROJECTS_DIR = '/nonexistent-autozenly-projects';
+// SLUG has no folder here; WARM has the input.json this server wrote when it queued the video
+// (a warm Vercel instance), but no render, since the video was made on Cloud Run.
+const PDIR = mkdtempSync(join(tmpdir(), 'az-web-'));
+const WARM = 'web-def456-0a1b2c';
+mkdirSync(join(PDIR, WARM));
+writeFileSync(join(PDIR, WARM, 'input.json'), '{}\n');
+process.env.AUTOZENLY_PROJECTS_DIR = PDIR;
 process.env.AUTOZENLY_GCS_BUCKET = 'autozenly-dev-videos';
 
 const status = await import('../app/api/projects/[slug]/route');
@@ -72,5 +81,36 @@ describe('cloud video routes', () => {
     const res = await video.GET(req, ctx);
     expect(res.status).toBe(503);
     expect(JSON.stringify(await res.json())).not.toContain('secret');
+  });
+
+  describe('on the instance that queued the video (folder without a render)', () => {
+    const warmCtx = { params: Promise.resolve({ slug: WARM }) };
+    const warmUri = `gs://autozenly-dev-videos/projects/${WARM}/output/${WARM}-v1.mp4`;
+
+    it('shows a finished cloud video as done, not failed', async () => {
+      m.queuedRun.mockResolvedValue({ state: 'succeeded', video: warmUri });
+      expect(await (await status.GET(req, warmCtx)).json()).toMatchObject({
+        status: 'done',
+        video: `output/${WARM}-v1.mp4`,
+      });
+    });
+
+    it('plays it from the cloud', async () => {
+      m.queuedRun.mockResolvedValue({ state: 'succeeded', video: warmUri });
+      expect((await video.GET(req, warmCtx)).status).toBe(302);
+    });
+
+    it("shows the job's own error when it failed", async () => {
+      m.queuedRun.mockResolvedValue({ state: 'failed', error: 'az make exited (code 1)' });
+      expect(await (await status.GET(req, warmCtx)).json()).toMatchObject({
+        status: 'failed',
+        error: 'az make exited (code 1)',
+      });
+    });
+
+    it('shows running while the job runs', async () => {
+      m.queuedRun.mockResolvedValue({ state: 'running' });
+      expect(await (await status.GET(req, warmCtx)).json()).toMatchObject({ status: 'running' });
+    });
   });
 });
