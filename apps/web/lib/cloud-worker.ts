@@ -1,5 +1,9 @@
 import { getVercelOidcToken } from '@vercel/oidc';
-import { ExternalAccountClient, GoogleAuth } from 'google-auth-library';
+import {
+  type BaseExternalAccountClient,
+  ExternalAccountClient,
+  GoogleAuth,
+} from 'google-auth-library';
 
 /**
  * Starts the cloud video maker (a Cloud Run job) right after a video is queued. The job runs
@@ -38,38 +42,52 @@ export function workerJobName(env: Env = process.env): string | null {
 }
 
 /**
- * Gets an access token: Vercel OIDC when configured, otherwise Google's default sign-in.
- * The Vercel token comes from Vercel's runtime (never from the incoming request).
+ * Google Cloud sign-in for this server: with GCP_WORKLOAD_IDENTITY_PROVIDER and
+ * GCP_SERVICE_ACCOUNT_EMAIL, Vercel's own OIDC token (from Vercel's runtime, never from the
+ * incoming request) exchanged for that account; otherwise null, meaning Google's default sign-in.
  */
+export function vercelAuthClient(
+  env: Env = process.env,
+  vercelToken: () => Promise<string> = getVercelOidcToken,
+): BaseExternalAccountClient | null {
+  const provider = env.GCP_WORKLOAD_IDENTITY_PROVIDER?.trim();
+  const email = env.GCP_SERVICE_ACCOUNT_EMAIL?.trim();
+  if (!provider && !email) return null;
+  if (!provider || !PROVIDER.test(provider) || !email || !EMAIL.test(email)) {
+    throw new Error(
+      'Set both GCP_WORKLOAD_IDENTITY_PROVIDER and GCP_SERVICE_ACCOUNT_EMAIL correctly.',
+    );
+  }
+  const client = ExternalAccountClient.fromJSON({
+    type: 'external_account',
+    audience: `//iam.googleapis.com/${provider}`,
+    subject_token_type: 'urn:ietf:params:oauth:token-type:jwt',
+    token_url: 'https://sts.googleapis.com/v1/token',
+    service_account_impersonation_url: `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${email}:generateAccessToken`,
+    subject_token_supplier: {
+      getSubjectToken: async () => {
+        const subject = await vercelToken().catch(() => '');
+        if (!subject) {
+          throw new Error('No Vercel OIDC token is available to sign in to Google Cloud.');
+        }
+        return subject;
+      },
+    },
+    scopes: [SCOPE],
+  });
+  if (!client) throw new Error('Could not set up Google Cloud sign-in.');
+  return client;
+}
+
+/** Gets an access token: Vercel OIDC when configured, otherwise Google's default sign-in. */
 export async function accessToken(
   env: Env = process.env,
   vercelToken: () => Promise<string> = getVercelOidcToken,
 ): Promise<string> {
-  const provider = env.GCP_WORKLOAD_IDENTITY_PROVIDER?.trim();
-  const email = env.GCP_SERVICE_ACCOUNT_EMAIL?.trim();
-  if (provider || email) {
-    if (!provider || !PROVIDER.test(provider) || !email || !EMAIL.test(email)) {
-      throw new Error(
-        'Set both GCP_WORKLOAD_IDENTITY_PROVIDER and GCP_SERVICE_ACCOUNT_EMAIL correctly.',
-      );
-    }
-    const subject = await vercelToken().catch(() => '');
-    if (!subject) throw new Error('No Vercel OIDC token is available to sign in to Google Cloud.');
-    const client = ExternalAccountClient.fromJSON({
-      type: 'external_account',
-      audience: `//iam.googleapis.com/${provider}`,
-      subject_token_type: 'urn:ietf:params:oauth:token-type:jwt',
-      token_url: 'https://sts.googleapis.com/v1/token',
-      service_account_impersonation_url: `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${email}:generateAccessToken`,
-      subject_token_supplier: { getSubjectToken: async () => subject },
-      scopes: [SCOPE],
-    });
-    if (!client) throw new Error('Could not set up Google Cloud sign-in.');
-    const { token } = await client.getAccessToken();
-    if (!token) throw new Error('Google Cloud sign-in returned no token.');
-    return token;
-  }
-  const token = await new GoogleAuth({ scopes: [SCOPE] }).getAccessToken();
+  const client = vercelAuthClient(env, vercelToken);
+  const token = client
+    ? (await client.getAccessToken()).token
+    : await new GoogleAuth({ scopes: [SCOPE] }).getAccessToken();
   if (!token) throw new Error('Google Cloud sign-in returned no token.');
   return token;
 }

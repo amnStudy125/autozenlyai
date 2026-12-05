@@ -40,7 +40,14 @@ async function repos(): Promise<Repos | null> {
   if (!dbEnabled()) return null;
   g.__azRepos ??= (async () => {
     const { db } = await connectMongo();
-    await ensureSchema(db);
+    // Best effort: a hosted database user (Atlas) may not be allowed to change collections.
+    // There `pnpm db:setup` creates them once with an admin user, and the app just uses them.
+    await ensureSchema(db).catch((err) =>
+      console.warn(
+        '[db] skipped the schema check (run pnpm db:setup as an admin if collections are missing):',
+        err instanceof Error ? err.message : err,
+      ),
+    );
     return { projects: new MongoProjectsRepo(db), jobs: new MongoJobsRepo(db) };
   })();
   try {
@@ -110,6 +117,7 @@ export async function queuedRun(slug: string): Promise<QueuedRun | null> {
     state,
     ...(job.error?.message ? { error: job.error.message } : {}),
     ...(job.error?.code ? { code: job.error.code } : {}),
+    ...(typeof job.result?.video === 'string' ? { video: job.result.video } : {}),
   };
 }
 

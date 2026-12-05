@@ -1,17 +1,40 @@
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
+import { signedVideoUrl, videoObject } from '../../../../../lib/cloud-video';
 import { isSlug, videoPath } from '../../../../../lib/jobs';
+import { queuedRun, runner } from '../../../../../lib/projects-db';
 
-/** The finished MP4 for a project, streamed from disk. */
+/**
+ * The finished MP4 for a project: streamed from disk, or, when it was made in the cloud and
+ * this server has no copy, a redirect to a short-lived link to it in Cloud Storage.
+ */
 export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const path = isSlug(slug) ? videoPath(slug) : null;
+  if (!isSlug(slug)) return notFound();
+  const path = videoPath(slug);
   if (!path) {
-    return Response.json(
-      { error: { code: 'NOT_FOUND', message: 'No video yet.' } },
-      { status: 404 },
-    );
+    if (runner() !== 'worker') return notFound();
+    try {
+      const queued = await queuedRun(slug);
+      const object =
+        queued?.state === 'succeeded' && queued.video ? videoObject(queued.video, slug) : null;
+      if (!object) return notFound();
+      const url = await signedVideoUrl(object);
+      return new Response(null, {
+        status: 302,
+        headers: { Location: url, 'Cache-Control': 'no-store' },
+      });
+    } catch (err) {
+      console.error(
+        '[api/projects/video] could not get the cloud video:',
+        err instanceof Error ? err.message : err,
+      );
+      return Response.json(
+        { error: { code: 'VIDEO_UNAVAILABLE', message: 'Could not load the video. Try again.' } },
+        { status: 503 },
+      );
+    }
   }
   const info = await stat(/* turbopackIgnore: true */ path);
   const stream = Readable.toWeb(
@@ -25,4 +48,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
       'Cache-Control': 'no-store',
     },
   });
+}
+
+function notFound() {
+  return Response.json({ error: { code: 'NOT_FOUND', message: 'No video yet.' } }, { status: 404 });
 }

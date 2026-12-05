@@ -1,4 +1,4 @@
-import { isSlug, jobStatus } from '../../../../lib/jobs';
+import { cloudJobStatus, isSlug, jobStatus } from '../../../../lib/jobs';
 import { queuedRun, runner } from '../../../../lib/projects-db';
 
 /** Progress of a video run: stage, done/failed, and the video once it exists. */
@@ -8,7 +8,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   let status: ReturnType<typeof jobStatus>;
   if (runner() === 'worker') {
     try {
-      status = jobStatus(slug, await queuedRun(slug));
+      const queued = await queuedRun(slug);
+      // No project folder here (the video is made in the cloud): the job alone has the status.
+      status = jobStatus(slug, queued) ?? (queued ? cloudJobStatus(slug, queued) : null);
     } catch {
       return Response.json(
         { error: { code: 'DB_UNAVAILABLE', message: 'Could not reach the database.' } },

@@ -1,5 +1,5 @@
 import type { Storage } from '@autozenly/core';
-import { Storage as GcsClient } from '@google-cloud/storage';
+import { Storage as GcsClient, type StorageOptions } from '@google-cloud/storage';
 
 /** The few Cloud Storage calls this adapter uses; tests pass a fake with the same shape. */
 export type GcsFileHandle = {
@@ -33,11 +33,18 @@ export type GcsStorageOptions = {
 export const GCS_RETRY_TOTAL_SEC = 240;
 
 /**
- * A handle on one bucket using Application Default Credentials. Create it once and pass it
- * as `bucketHandle` so every project shares the same client.
+ * A handle on one bucket using Application Default Credentials, or `authClient` when given
+ * (e.g. Vercel's OIDC sign-in). Create it once and pass it as `bucketHandle` so every project
+ * shares the same client.
  */
-export function gcsBucket(name: string): GcsBucketHandle {
-  const client = new GcsClient({ retryOptions: { totalTimeout: GCS_RETRY_TOTAL_SEC } });
+export function gcsBucket(
+  name: string,
+  opts: { authClient?: StorageOptions['authClient'] } = {},
+): GcsBucketHandle {
+  const client = new GcsClient({
+    retryOptions: { totalTimeout: GCS_RETRY_TOTAL_SEC },
+    ...(opts.authClient ? { authClient: opts.authClient } : {}),
+  });
   return client.bucket(name) as unknown as GcsBucketHandle;
 }
 

@@ -8,6 +8,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import type { Settings, StepName } from '@autozenly/core';
 import { FILES, ProjectInput, ProjectState, Storyboard } from '@autozenly/pipeline';
@@ -22,11 +23,12 @@ import { FILES, ProjectInput, ProjectState, Storyboard } from '@autozenly/pipeli
 const ROOT = resolve(
   process.env.AUTOZENLY_ROOT ?? join(/* turbopackIgnore: true */ process.cwd(), '..', '..'),
 );
-export function projectsDir(): string {
-  return resolve(
-    /* turbopackIgnore: true */ process.env.AUTOZENLY_PROJECTS_DIR ??
-      join(/* turbopackIgnore: true */ ROOT, 'projects'),
-  );
+export function projectsDir(env: Record<string, string | undefined> = process.env): string {
+  if (env.AUTOZENLY_PROJECTS_DIR) return resolve(env.AUTOZENLY_PROJECTS_DIR);
+  // On Vercel only the temp folder is writable. Folders there are short-lived; with the cloud
+  // worker the job carries the project's files and status, so nothing depends on them.
+  if (env.VERCEL) return join(tmpdir(), 'autozenly-projects');
+  return resolve(join(/* turbopackIgnore: true */ ROOT, 'projects'));
 }
 
 const SLUG = /^web-[a-z0-9]+-[a-f0-9]{6}$/;
@@ -312,6 +314,8 @@ export type QueuedRun = {
   error?: string;
   /** The job's failure code, e.g. UPLOAD_FAILED. */
   code?: string;
+  /** gs:// address of the finished video, when the worker saved it to Cloud Storage. */
+  video?: string;
 };
 
 /** Failure code the worker uses when the video was made but its cloud copy failed. */
@@ -321,6 +325,36 @@ export const UPLOAD_FAILED = 'UPLOAD_FAILED';
  * Progress of a run, read from its project folder. Runs started in this process are tracked
  * here; runs made by the worker pass `queued`, the job's state from MongoDB.
  */
+/**
+ * Status of a video made by a worker on another machine (Cloud Run), when this server has no
+ * project folder to read: it comes from the job alone. The video plays from Cloud Storage.
+ */
+export function cloudJobStatus(slug: string, queued: QueuedRun): JobStatus {
+  const stages = STAGES.map((s) => s.label);
+  if (queued.state === 'queued' || queued.state === 'running') {
+    return { slug, status: 'running', stage: 0, stages };
+  }
+  if (queued.state === 'succeeded' || (queued.code === UPLOAD_FAILED && queued.video)) {
+    if (queued.video) {
+      // Same shape as a local render (output/<file>); the bucket address stays on the server.
+      const file = queued.video.split('/').at(-1) ?? '';
+      return { slug, status: 'done', stage: stages.length, stages, video: `output/${file}` };
+    }
+    return {
+      slug,
+      status: 'failed',
+      stage: 0,
+      stages,
+      error: 'The video was made, but its cloud copy is missing.',
+    };
+  }
+  const error =
+    queued.code === UPLOAD_FAILED
+      ? 'The video was made, but saving it to the cloud failed. Please try again.'
+      : (queued.error ?? 'The run failed.');
+  return { slug, status: 'failed', stage: 0, stages, error };
+}
+
 export function jobStatus(slug: string, queued?: QueuedRun | null): JobStatus | null {
   const dir = join(projectsDir(), slug);
   if (!existsSync(join(dir, FILES.input))) return null;
