@@ -79,7 +79,7 @@ importers:
         specifier: 4.0.545
         version: 4.0.545(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@vercel/oidc':
-        specifier: ^5.0.1
+        specifier: 5.0.1
         version: 5.0.1
       google-auth-library:
         specifier: 11.3.4
