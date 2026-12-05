@@ -18,7 +18,8 @@ RUN apt-get update \
     libnss3 libdbus-1-3 libatk1.0-0 libatk-bridge2.0-0 libgbm1 libasound2 \
     libxrandr2 libxkbcommon0 libxfixes3 libxcomposite1 libxdamage1 \
     libpango-1.0-0 libcairo2 libcups2 \
-    fonts-noto-core fonts-noto-color-emoji \
+    fonts-dejavu-core fonts-noto-color-emoji \
+    tini \
   && rm -rf /var/lib/apt/lists/*
 RUN corepack enable \
   && corepack install -g pnpm@10.28.0 \
@@ -36,7 +37,8 @@ COPY packages/adapters/package.json ./packages/adapters/package.json
 COPY packages/pipeline/package.json ./packages/pipeline/package.json
 COPY packages/remotion/package.json ./packages/remotion/package.json
 COPY packages/repo-mongo/package.json ./packages/repo-mongo/package.json
-RUN pnpm install --frozen-lockfile \
+# Runtime dependencies only (tsx is one); no test or lint tools.
+RUN pnpm install --frozen-lockfile --prod \
   --filter @autozenly/worker... --filter @autozenly/cli...
 
 COPY tsconfig.base.json ./
@@ -60,4 +62,9 @@ USER worker
 ENV NODE_ENV=production
 ENV AUTOZENLY_ROOT=/app
 ENV AUTOZENLY_PROJECTS_DIR=/app/projects
-CMD ["pnpm", "--silent", "--filter", "@autozenly/worker", "start"]
+# tini is PID 1: it passes SIGTERM to the worker and reaps leftover Chrome processes.
+# The worker runs as plain node (no pnpm wrapper) so it gets the signal directly. On SIGTERM it
+# stops the current job, marks it failed (WORKER_STOPPED) and exits within a few seconds.
+WORKDIR /app/apps/worker
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "--import", "tsx", "src/main.ts"]

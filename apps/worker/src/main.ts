@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { connectMongo, createMongoRepo } from '@autozenly/repo-mongo';
@@ -12,6 +13,25 @@ import { startWorker } from './worker';
 // `pnpm --filter @autozenly/worker start` runs from apps/worker.
 const ROOT = resolve(process.env.AUTOZENLY_ROOT ?? join(process.cwd(), '..', '..'));
 const PROJECTS_DIR = resolve(process.env.AUTOZENLY_PROJECTS_DIR ?? join(ROOT, 'projects'));
+/** On SIGTERM, how long to wait for the stopped job to be marked failed before exiting. */
+const DEFAULT_SHUTDOWN_GRACE_MS = 8_000;
+
+/**
+ * With PORT set (a Cloud Run service), answers health checks on that port. A Cloud Run worker
+ * pool or job sets no PORT, so nothing listens.
+ */
+function startHealthServer(port: string | undefined) {
+  const n = Number(port);
+  if (!port || !Number.isInteger(n) || n <= 0) return undefined;
+  const server = createServer((req, res) => {
+    const ok = req.method === 'GET' || req.method === 'HEAD';
+    res.writeHead(ok ? 200 : 405, { 'Content-Type': 'application/json' });
+    res.end(ok ? JSON.stringify({ ok: true, service: 'autozenly-worker' }) : '');
+  });
+  server.listen(n, '0.0.0.0', () => console.log(`[worker] health checks on port ${n}`));
+  return server;
+}
+
 async function main() {
   const { db, client } = await connectMongo();
   const repo = createMongoRepo(db);
@@ -41,18 +61,37 @@ async function main() {
   });
   console.log(`[worker] ${owner} started${bucket ? `; videos are saved to gs://${bucket}` : ''}`);
 
+  const health = startHealthServer(process.env.PORT);
+
   let stopping = false;
-  const shutdown = async () => {
-    // A second Ctrl-C exits now; process.exit runs the exit hook that stops the run.
+  const finish = async (code: number) => {
+    health?.close();
+    await client.close().catch(() => {});
+    process.exit(code);
+  };
+  // Ctrl-C (local): finish the current job first; a second Ctrl-C exits now. process.exit runs
+  // the exit hook that stops the run.
+  process.on('SIGINT', async () => {
     if (stopping) process.exit(130);
     stopping = true;
     console.log('[worker] stopping after the current job (Ctrl-C again to stop it now)');
     await worker.stop();
-    await client.close();
-    process.exit(0);
-  };
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+    await finish(0);
+  });
+  // SIGTERM (Docker stop, Cloud Run): only a few seconds are left, so stop the current job now,
+  // mark it failed (WORKER_STOPPED, no second spend), and exit.
+  process.on('SIGTERM', async () => {
+    if (stopping) return;
+    stopping = true;
+    const n = Number(process.env.AUTOZENLY_SHUTDOWN_GRACE_MS);
+    const grace = Number.isFinite(n) && n > 0 ? n : DEFAULT_SHUTDOWN_GRACE_MS;
+    console.log('[worker] SIGTERM: stopping the current job and exiting');
+    await Promise.race([
+      worker.stop({ now: true }),
+      new Promise((r) => setTimeout(r, grace).unref()),
+    ]);
+    await finish(0);
+  });
 }
 
 /**

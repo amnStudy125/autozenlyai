@@ -234,4 +234,29 @@ describe('startWorker', () => {
     await worker.stop();
     expect(store.get(job._id)?.status).toBe('succeeded');
   });
+
+  it('with now, stops the running job and marks it WORKER_STOPPED', async () => {
+    const store = new MemoryJobStore();
+    const job = store.add('render');
+    store.add('render');
+    let started = false;
+    const worker = startWorker({
+      store,
+      owner: 'w1',
+      idleMs: 5,
+      handlers: {
+        render: ({ signal }) =>
+          new Promise((_resolve, reject) => {
+            started = true;
+            signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+          }),
+      },
+    });
+    while (!started) await sleep(2);
+    await worker.stop({ now: true });
+    expect(store.get(job._id)?.status).toBe('failed');
+    expect(store.get(job._id)?.error).toMatchObject({ code: 'WORKER_STOPPED', retryable: true });
+    // The next job was never started.
+    expect(store.jobs[1]?.status).toBe('queued');
+  });
 });

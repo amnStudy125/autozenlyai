@@ -17,7 +17,8 @@
     "test:pipeline": "pnpm --silent --filter @autozenly/cli az test-set",
     "db:up": "docker compose up -d --wait mongo",
     "db:down": "docker compose stop mongo",
-    "db:setup": "pnpm --silent --filter @autozenly/repo-mongo run db:setup"
+    "db:setup": "pnpm --silent --filter @autozenly/repo-mongo run db:setup",
+    "worker:image": "docker build --platform linux/amd64 -f apps/worker/Dockerfile -t autozenly-worker ."
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

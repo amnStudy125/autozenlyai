@@ -4,7 +4,8 @@ import { type JobHandler, StepError } from './worker';
 /** Same folder-name rule as the web app (apps/web/lib/jobs.ts). */
 const SLUG = /^web-[a-z0-9]+-[a-f0-9]{6}$/;
 const STDERR_LIMIT = 2048;
-const KILL_GRACE_MS = 10_000;
+// Short enough that a stopped run is gone within the few seconds Cloud Run allows after SIGTERM.
+const KILL_GRACE_MS = 5_000;
 const DEFAULT_MAX_VOICE_CHARS = 1500;
 const DEFAULT_TIME_LIMIT_MS = 10 * 60 * 1000;
 const DEFAULT_UPLOAD_LIMIT_MS = 5 * 60 * 1000;

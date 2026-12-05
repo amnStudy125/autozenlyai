@@ -22,7 +22,12 @@ export type WorkerOptions = {
   /** How long to wait when no job is ready. */
   idleMs?: number;
   log?: (msg: string) => void;
+  /** Aborted when the worker must stop now (e.g. SIGTERM): the running job is stopped and failed. */
+  shutdown?: AbortSignal;
 };
+
+/** Failure code for a job stopped because the worker itself was shutting down. */
+export const WORKER_STOPPED = 'WORKER_STOPPED';
 
 export type JobOutcome = 'idle' | 'succeeded' | 'failed' | 'lost';
 
@@ -78,6 +83,16 @@ export async function runOnce(opts: WorkerOptions): Promise<JobOutcome> {
     abort.abort(new Error(why));
   };
 
+  let stoppedForShutdown = false;
+  const onShutdown = () => {
+    if (lost || stoppedForShutdown) return;
+    stoppedForShutdown = true;
+    log(`job ${job._id} (${job.type}) stopping: the worker is shutting down`);
+    abort.abort(new Error('the worker is shutting down'));
+  };
+  if (opts.shutdown?.aborted) onShutdown();
+  else opts.shutdown?.addEventListener('abort', onShutdown, { once: true });
+
   const timer = setInterval(() => {
     if (lost) return;
     // Stop before another worker can take the job, so paid steps never run twice.
@@ -126,21 +141,34 @@ export async function runOnce(opts: WorkerOptions): Promise<JobOutcome> {
       return ok ? 'succeeded' : 'lost';
     } catch (err) {
       if (lost) return 'lost';
-      const ok = await opts.store.markFailed(job._id, opts.owner, {
-        code: err instanceof StepError ? err.code : 'STEP_FAILED',
-        message: errorMessage(err),
-        retryable: err instanceof StepError ? err.retryable : true,
-      });
+      const ok = await opts.store.markFailed(
+        job._id,
+        opts.owner,
+        stoppedForShutdown
+          ? {
+              code: WORKER_STOPPED,
+              message: 'The worker was stopped while making this video. Try again.',
+              retryable: true,
+            }
+          : {
+              code: err instanceof StepError ? err.code : 'STEP_FAILED',
+              message: errorMessage(err),
+              retryable: err instanceof StepError ? err.retryable : true,
+            },
+      );
       log(`job ${job._id} (${job.type}) failed: ${errorMessage(err)}`);
       return ok ? 'failed' : 'lost';
     }
   } finally {
     clearInterval(timer);
+    opts.shutdown?.removeEventListener('abort', onShutdown);
   }
 }
 
 /** Runs jobs one at a time until `stop()` is called. `stop()` waits for the current job. */
-export function startWorker(opts: WorkerOptions): { stop: () => Promise<void> } {
+export function startWorker(opts: WorkerOptions): {
+  stop: (o?: { now?: boolean }) => Promise<void>;
+} {
   if (handledTypes(opts.handlers).length === 0) {
     throw new Error('Worker has no step handlers, so it would only fail jobs. Not starting.');
   }
@@ -149,11 +177,12 @@ export function startWorker(opts: WorkerOptions): { stop: () => Promise<void> } 
   let stopping = false;
   let wake: (() => void) | undefined;
 
+  const shutdown = new AbortController();
   const loop = (async () => {
     while (!stopping) {
       let outcome: JobOutcome;
       try {
-        outcome = await runOnce(opts);
+        outcome = await runOnce({ ...opts, shutdown: shutdown.signal });
       } catch (err) {
         log(`worker error: ${errorMessage(err)}`);
         outcome = 'idle';
@@ -172,8 +201,10 @@ export function startWorker(opts: WorkerOptions): { stop: () => Promise<void> } 
   })();
 
   return {
-    stop: async () => {
+    /** Stops taking jobs. Waits for the current job, or with `now` stops and fails it first. */
+    stop: async (o?: { now?: boolean }) => {
       stopping = true;
+      if (o?.now) shutdown.abort();
       wake?.();
       await loop;
     },

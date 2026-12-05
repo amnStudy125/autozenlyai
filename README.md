@@ -180,4 +180,14 @@ docker run --rm --network container:autozenly-mongo \
 Settings come from `-e` flags (the image has no `.env`): `MONGODB_URI`, `MONGODB_DB`,
 `AUTOZENLY_GCS_BUCKET`, `AUTOZENLY_LIVE` and the API keys. The worker reads each project's
 input from `/app/projects/<slug>`, so for now the web app and the worker must share that folder.
-Build with `--platform linux/amd64` for Cloud Run.
+Build for Cloud Run (linux/amd64) with `pnpm worker:image`.
+
+On Cloud Run, run it as a **worker pool** (it polls the queue and needs no port). If it ever
+runs as a service instead, Cloud Run sets `PORT` and the worker answers health checks there;
+it then also needs min-instances 1 and CPU always allocated. Give it at least 2 vCPU and
+4 GiB: Chrome renders there, and `/app/projects` lives in memory.
+
+Stopping: tini is PID 1 and passes SIGTERM to the worker. On SIGTERM the worker stops the
+current video, marks its job failed with `WORKER_STOPPED` (nothing is retried automatically,
+so nothing is paid for twice) and exits within `AUTOZENLY_SHUTDOWN_GRACE_MS` (default 8 s).
+Ctrl-C when running locally still finishes the current video first.
