@@ -10,10 +10,8 @@ import {
   writeProject,
 } from '../../../lib/jobs';
 import { capError, crossSiteError, estimateRun, liveStatus } from '../../../lib/live';
-import { type LiveSlot, liveUsageStore, takeLiveVideo } from '../../../lib/live-limit';
 import { writeOwner } from '../../../lib/ownership';
 import {
-  database,
   dbEnabled,
   failQueuedJob,
   listProjects,
@@ -23,6 +21,7 @@ import {
   saveStartedProject,
 } from '../../../lib/projects-db';
 import { requireApiUser } from '../../../lib/session';
+import { takeLiveVideoSlot } from '../../../lib/usage-guard';
 
 function parseVersions(raw: unknown): VersionEntry[] | null {
   if (!Array.isArray(raw) || raw.length > 20) return null;
@@ -127,26 +126,16 @@ export async function POST(request: Request) {
     );
   }
 
-  // Counted only once the run is confirmed, and given back if it then fails to start.
-  let slot: LiveSlot | null = null;
+  // Counted only once the run is confirmed, and given back if it then fails to start. Without
+  // a database on Vercel or in production the limit can't be counted, so live runs are refused.
+  let slot: { release: () => Promise<void> } | null = null;
   if (status.live) {
-    try {
-      slot = await takeLiveVideo(liveUsageStore(dbEnabled() ? await database() : null), user.id);
-    } catch (err) {
-      console.error(
-        '[api/projects] could not check the daily live limit:',
-        err instanceof Error ? err.message : err,
-      );
-      return fail(
-        503,
-        'DB_UNAVAILABLE',
-        'Could not check your daily limit. Try again in a minute.',
-      );
-    }
-    if (!slot.ok) return fail(429, 'LIVE_DAILY_LIMIT', slot.message);
+    const taken = await takeLiveVideoSlot('api/projects', user.id);
+    if ('response' in taken) return taken.response;
+    slot = taken.slot;
   }
   const releaseSlot = async () => {
-    if (slot?.ok) {
+    if (slot) {
       await slot
         .release()
         .catch((err) =>

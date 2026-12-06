@@ -43,27 +43,3 @@ export function planContext(env: Env = process.env): { ctx: Context; live: boole
     ? { ctx: { ...base, llm: realLLM(writer, env) }, live: true }
     : { ctx: base, live: false };
 }
-
-const DEFAULT_MAX_LLM_CALLS = 50;
-
-/** Live LLM calls allowed per day (AUTOZENLY_MAX_LLM_CALLS, default 50). */
-export function maxLlmCalls(env: Env = process.env): number {
-  const n = Number(env.AUTOZENLY_MAX_LLM_CALLS);
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : DEFAULT_MAX_LLM_CALLS;
-}
-
-// Kept on globalThis so a dev-server hot reload doesn't reset the count.
-const g = globalThis as unknown as { __azLlmUsage?: { day: string; calls: number } };
-
-/**
- * Counts one live plan or revise request against today's limit. Returns false when the limit
- * is reached. The count lives in the server process, so a restart resets it.
- */
-export function takeLlmCall(limit: number, now = new Date()): boolean {
-  const day = now.toISOString().slice(0, 10);
-  if (g.__azLlmUsage?.day !== day) g.__azLlmUsage = { day, calls: 0 };
-  if (g.__azLlmUsage.calls >= limit) return false;
-  g.__azLlmUsage.calls++;
-  console.info(`[llm] live call ${g.__azLlmUsage.calls}/${limit} today`);
-  return true;
-}
