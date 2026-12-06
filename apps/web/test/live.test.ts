@@ -122,6 +122,29 @@ describe('crossSiteError', () => {
       ),
     ).toBeNull();
   });
+  it('allows the deployed site calling its own API', () => {
+    const site = { ...json, host: 'autozenlyai.vercel.app', 'sec-fetch-site': 'same-origin' };
+    expect(crossSiteError(h({ ...site, origin: 'https://autozenlyai.vercel.app' }))).toBeNull();
+    expect(
+      crossSiteError(
+        h({ ...json, host: 'WWW.AutoZenlyAI.com', origin: 'https://www.autozenlyai.com' }),
+      ),
+    ).toBeNull();
+  });
+  it('refuses another site even when it calls the deployed API', () => {
+    const site = { ...json, host: 'autozenlyai.vercel.app' };
+    expect(crossSiteError(h({ ...site, origin: 'https://evil.example' }))).toMatch(/other sites/);
+    expect(
+      crossSiteError(h({ ...site, origin: 'https://autozenlyai.vercel.app.evil.example' })),
+    ).toMatch(/other sites/);
+    expect(crossSiteError(h({ ...site, origin: 'http://autozenlyai.vercel.app:8080' }))).toMatch(
+      /other sites/,
+    );
+    expect(crossSiteError(h({ ...site, origin: 'null' }))).toMatch(/other sites/);
+    expect(crossSiteError(h({ ...json, origin: 'https://autozenlyai.vercel.app' }))).toMatch(
+      /other sites/,
+    );
+  });
   it('refuses text/plain, foreign origins and cross-site fetches', () => {
     expect(crossSiteError(h({ 'content-type': 'text/plain' }))).toMatch(/application\/json/);
     expect(crossSiteError(h({ ...json, origin: 'https://evil.example' }))).toMatch(/other sites/);

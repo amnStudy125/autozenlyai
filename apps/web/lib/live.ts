@@ -115,26 +115,33 @@ export function estimateText(estimate: RunEstimate, status: LiveStatus): string 
   return `Live run: ${parts.join(', ')}. Pictures are off for live runs.${over}`;
 }
 
-function isLoopbackOrigin(origin: string): boolean {
+/**
+ * True when the Origin is this machine (loopback) or the same site the request was sent to
+ * (its Host header), such as the deployed site calling its own API. A browser always sends the
+ * real Host of the site being called, so a page on another site can't match it.
+ */
+function isAllowedOrigin(origin: string, host: string | null): boolean {
   try {
-    const host = new URL(origin).hostname;
-    return LOCAL_HOSTS.has(host.toLowerCase());
+    const url = new URL(origin);
+    if (LOCAL_HOSTS.has(url.hostname.toLowerCase())) return true;
+    return !!host && url.host.toLowerCase() === host.trim().toLowerCase();
   } catch {
     return false;
   }
 }
 
 /**
- * Blocks cross-site requests (CSRF) to the local app's POST routes. A web page Aman visits
- * could otherwise POST to localhost with Content-Type text/plain, which skips the CORS
- * preflight. Requires a JSON content type, and refuses a foreign Origin or a cross-site
- * Sec-Fetch-Site. Returns an error message, or null when the request is allowed.
+ * Blocks cross-site requests (CSRF) to the app's POST routes. A web page Aman visits
+ * could otherwise POST to the app with Content-Type text/plain, which skips the CORS
+ * preflight. Requires a JSON content type, and refuses an Origin that is neither loopback nor
+ * this site, or a cross-site Sec-Fetch-Site. Returns an error message, or null when the request is allowed.
  */
 export function crossSiteError(headers: Headers): string | null {
   const type = (headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase();
   if (type !== 'application/json') return 'Content-Type must be application/json.';
   const origin = headers.get('origin');
-  if (origin && !isLoopbackOrigin(origin)) return 'Requests from other sites are not allowed.';
+  if (origin && !isAllowedOrigin(origin, headers.get('host')))
+    return 'Requests from other sites are not allowed.';
   const site = headers.get('sec-fetch-site');
   if (site && site !== 'same-origin' && site !== 'none') {
     return 'Requests from other sites are not allowed.';
