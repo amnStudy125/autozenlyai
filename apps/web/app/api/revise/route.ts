@@ -1,7 +1,8 @@
 import { StepError } from '@autozenly/core';
 import { ENABLED_VISUALS, revise, Storyboard } from '@autozenly/pipeline';
-import { crossSiteError, isLocalRequest } from '../../../lib/live';
+import { crossSiteError } from '../../../lib/live';
 import { maxLlmCalls, planContext, takeLlmCall } from '../../../lib/plan-context';
+import { requireApiUser } from '../../../lib/session';
 
 function fail(status: number, code: string, message: string) {
   return Response.json({ error: { code, message } }, { status });
@@ -18,11 +19,10 @@ export async function POST(request: Request) {
   if (crossSite) {
     return Response.json({ error: { code: 'FORBIDDEN', message: crossSite } }, { status: 403 });
   }
+  // Script writing can spend LLM credits, so only signed-in users on the allow-list may ask.
+  const signedIn = await requireApiUser();
+  if ('response' in signedIn) return signedIn.response;
   const { ctx, live } = planContext();
-  // Live script writing spends LLM credits, so only this computer may ask for it.
-  if (live && !isLocalRequest(request.headers)) {
-    return fail(403, 'LIVE_LOCAL_ONLY', 'Live runs can only be started from this computer.');
-  }
   let body: unknown;
   try {
     body = await request.json();

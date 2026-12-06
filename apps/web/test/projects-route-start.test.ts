@@ -2,9 +2,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+// Signed in as an allowed user (Google sign-in replaced by a stand-in session).
+vi.mock('../auth', () => ({ auth: async () => ({ user: { email: 'aman@example.com' } }) }));
+process.env.AUTOZENLY_ALLOWED_EMAILS = 'aman@example.com';
+
 // The route with the database, the project folder and Cloud Run replaced by stand-ins.
 const m = vi.hoisted(() => ({
   queueRun: vi.fn(async () => 'job-1'),
+  writeOwner: vi.fn(),
   failQueuedJob: vi.fn(async () => true),
   startWorkerJob: vi.fn(async () => {}),
   workerJobName: vi.fn((): string | null => 'projects/p-12345/locations/r/jobs/j'),
@@ -23,6 +28,7 @@ vi.mock('../lib/jobs', async (orig) => ({
     files: { input: {}, storyboard: {} },
   }),
 }));
+vi.mock('../lib/ownership', () => ({ writeOwner: m.writeOwner }));
 vi.mock('../lib/cloud-worker', () => ({
   startWorkerJob: m.startWorkerJob,
   workerJobName: m.workerJobName,

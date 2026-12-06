@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { requirePageUser } from '../../../lib/session';
 import { ProjectEditor } from './editor';
 import './editor.css';
 
@@ -9,6 +10,7 @@ export const metadata: Metadata = {
 };
 
 // The project editor: idea → storyboard → generate → review. Built on sample data.
-export default function NewProjectPage() {
+export default async function NewProjectPage() {
+  await requirePageUser();
   return <ProjectEditor />;
 }

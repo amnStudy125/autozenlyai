@@ -2,6 +2,11 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { userIdForEmail } from '../lib/allow-list';
+
+// Signed in as an allowed user (Google sign-in replaced by a stand-in session).
+vi.mock('../auth', () => ({ auth: async () => ({ user: { email: 'aman@example.com' } }) }));
+process.env.AUTOZENLY_ALLOWED_EMAILS = 'aman@example.com';
 
 // The status and video routes for a video made in the cloud: no project folder on this server.
 const SLUG = 'web-abc123-0a1b2c';
@@ -13,6 +18,7 @@ const m = vi.hoisted(() => ({
 vi.mock('../lib/projects-db', async (orig) => ({
   ...(await orig<typeof import('../lib/projects-db')>()),
   runner: () => 'worker',
+  ownerOfSlug: async () => userIdForEmail('aman@example.com'),
   queuedRun: m.queuedRun,
 }));
 vi.mock('../lib/cloud-video', async (orig) => ({

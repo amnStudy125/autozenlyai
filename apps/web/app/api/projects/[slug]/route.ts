@@ -1,10 +1,23 @@
 import { cloudJobStatus, isSlug, jobStatus } from '../../../../lib/jobs';
+import { ownsProject } from '../../../../lib/ownership';
 import { queuedRun, runner } from '../../../../lib/projects-db';
+import { requireApiUser } from '../../../../lib/session';
 
 /** Progress of a video run: stage, done/failed, and the video once it exists. */
 export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const signedIn = await requireApiUser();
+  if ('response' in signedIn) return signedIn.response;
   const { slug } = await params;
   if (!isSlug(slug)) return notFound();
+  // Someone else's project looks exactly like one that doesn't exist.
+  try {
+    if (!(await ownsProject(slug, signedIn.user.id))) return notFound();
+  } catch {
+    return Response.json(
+      { error: { code: 'DB_UNAVAILABLE', message: 'Could not reach the database.' } },
+      { status: 503 },
+    );
+  }
   let status: ReturnType<typeof jobStatus>;
   if (runner() === 'worker') {
     try {

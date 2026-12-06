@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { requirePageUser } from '../../../lib/session';
 import { VoicesScreen } from './voices';
 
 export const metadata: Metadata = {
@@ -6,6 +7,7 @@ export const metadata: Metadata = {
   description: 'Pick default narration voice and background music mood.',
 };
 
-export default function VoicesPage() {
+export default async function VoicesPage() {
+  await requirePageUser();
   return <VoicesScreen />;
 }

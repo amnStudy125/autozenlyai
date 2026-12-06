@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { signOutAction } from './actions';
 import './dashboard.css';
 
 export function Svg({
@@ -138,6 +139,14 @@ export function DashboardShell({ active, children }: { active: NavSection; child
             <span style={{ fontSize: 12, color: '#6B6B66' }}>Workspace</span>
           </span>
         </div>
+        <form action={signOutAction}>
+          <button type="submit" className="side-link side-signout">
+            <Svg>
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+            </Svg>
+            Sign out
+          </button>
+        </form>
       </nav>
 
       <main className="main">

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { requirePageUser } from '../../../lib/session';
 import { TemplatesScreen } from './templates';
 
 export const metadata: Metadata = {
@@ -6,6 +7,7 @@ export const metadata: Metadata = {
   description: 'Choose your default video template and preview styles.',
 };
 
-export default function TemplatesPage() {
+export default async function TemplatesPage() {
+  await requirePageUser();
   return <TemplatesScreen />;
 }

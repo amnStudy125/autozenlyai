@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { requirePageUser } from '../../lib/session';
 import { Dashboard } from './dashboard';
 import './dashboard.css';
 
@@ -9,7 +10,8 @@ export const metadata: Metadata = {
 };
 
 // The signed-in home screen, built from the approved Claude Design dashboard.
-// Sample data only: no login, and nothing here calls the pipeline yet.
-export default function DashboardPage() {
+// Signed-in users only (others are sent to /signin).
+export default async function DashboardPage() {
+  await requirePageUser();
   return <Dashboard />;
 }

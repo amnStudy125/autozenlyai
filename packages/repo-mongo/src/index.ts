@@ -31,4 +31,5 @@ export function createMongoRepo(db: Db): MongoRepo {
     ensureSchema: () => ensureSchema(db),
   };
 }
+export type { Db } from 'mongodb';
 export { ObjectId } from 'mongodb';

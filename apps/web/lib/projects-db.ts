@@ -1,6 +1,7 @@
 import type { Storyboard } from '@autozenly/pipeline';
 import {
   connectMongo,
+  type Db,
   ensureSchema,
   MongoJobsRepo,
   MongoProjectsRepo,
@@ -15,10 +16,7 @@ import type { ProjectFiles, QueuedRun, StartInput } from './jobs';
  * never stop a video run.
  */
 
-/** Until sign-in lands, every project on this computer belongs to one local user. */
-export const LOCAL_USER_ID = new ObjectId('000000000000000000000001');
-
-type Repos = { projects: MongoProjectsRepo; jobs: MongoJobsRepo };
+type Repos = { db: Db; projects: MongoProjectsRepo; jobs: MongoJobsRepo };
 const g = globalThis as unknown as { __azRepos?: Promise<Repos> };
 
 export function dbEnabled(env: Record<string, string | undefined> = process.env): boolean {
@@ -48,7 +46,7 @@ async function repos(): Promise<Repos | null> {
         err instanceof Error ? err.message : err,
       ),
     );
-    return { projects: new MongoProjectsRepo(db), jobs: new MongoJobsRepo(db) };
+    return { db, projects: new MongoProjectsRepo(db), jobs: new MongoJobsRepo(db) };
   })();
   try {
     return await g.__azRepos;
@@ -62,6 +60,24 @@ export async function projectsRepo(): Promise<MongoProjectsRepo | null> {
   return (await repos())?.projects ?? null;
 }
 
+/** The database itself (for users and usage counts), or null when MONGODB_URI is not set. */
+export async function database(): Promise<Db | null> {
+  return (await repos())?.db ?? null;
+}
+
+/**
+ * Who owns a project folder, as recorded in the database: the user on its queued job, else
+ * on its saved project. Null when the database has no record of it (or is not set up).
+ */
+export async function ownerOfSlug(slug: string): Promise<string | null> {
+  const r = await repos();
+  if (!r) return null;
+  const job = await r.jobs.latestForSlug(slug);
+  if (job) return job.userId.toHexString();
+  const project = await r.projects.getByLocalSlug(slug);
+  return project ? project.userId.toHexString() : null;
+}
+
 /**
  * Worker runner: saves the project and queues one "render" job that makes the whole video.
  * Throws if the database can't be reached, since nothing would make the video otherwise.
@@ -71,14 +87,15 @@ export async function queueRun(
   slug: string,
   req: StartInput,
   opts: { live: boolean; maxVoiceChars: number; files: ProjectFiles },
+  userId: string,
 ): Promise<ObjectId> {
   const r = await repos();
   if (!r) throw new Error('MONGODB_URI is not set.');
-  const projectId = await saveProject(r.projects, slug, req);
+  const projectId = await saveProject(r.projects, slug, req, userId);
   const job = await r.jobs.enqueue({
     runId: new ObjectId(),
     projectId,
-    userId: LOCAL_USER_ID,
+    userId: new ObjectId(userId),
     type: 'render',
     inputHash: slug,
     maxAttempts: 1,
@@ -122,10 +139,14 @@ export async function queuedRun(slug: string): Promise<QueuedRun | null> {
 }
 
 /** Saves a project that was just started, with its storyboard versions. */
-export async function saveStartedProject(slug: string, req: StartInput): Promise<void> {
+export async function saveStartedProject(
+  slug: string,
+  req: StartInput,
+  userId: string,
+): Promise<void> {
   try {
     const repo = await projectsRepo();
-    if (repo) await saveProject(repo, slug, req);
+    if (repo) await saveProject(repo, slug, req, userId);
   } catch (err) {
     console.error('[db] could not save the project:', err instanceof Error ? err.message : err);
   }
@@ -135,9 +156,10 @@ async function saveProject(
   repo: MongoProjectsRepo,
   slug: string,
   req: StartInput,
+  userId: string,
 ): Promise<ObjectId> {
   const doc = await repo.create({
-    userId: LOCAL_USER_ID,
+    userId: new ObjectId(userId),
     title: req.storyboard.title,
     input:
       req.mode === 'topic'
@@ -171,13 +193,17 @@ type LocalStatus = { status: 'running' | 'done' | 'failed' } | null;
 type StatusOf = (slug: string) => LocalStatus | Promise<LocalStatus>;
 
 /**
- * Lists this computer's projects, newest first. A run's live status comes from its folder;
+ * Lists one user's projects, newest first. A run's live status comes from its folder;
  * once a run has finished, that result is written back to the database.
  */
-export async function listProjects(statusOf: StatusOf, limit = 24): Promise<ProjectSummary[]> {
+export async function listProjects(
+  userId: string,
+  statusOf: StatusOf,
+  limit = 24,
+): Promise<ProjectSummary[]> {
   const repo = await projectsRepo();
   if (!repo) return [];
-  const docs = await repo.listByUser(LOCAL_USER_ID, { limit });
+  const docs = await repo.listByUser(new ObjectId(userId), { limit });
   return Promise.all(docs.map((d) => summarize(repo, d, statusOf)));
 }
 
