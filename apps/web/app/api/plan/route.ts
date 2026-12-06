@@ -1,7 +1,9 @@
 import { Settings, StepError } from '@autozenly/core';
 import { ENABLED_VISUALS, type PlanInput, plan } from '@autozenly/pipeline';
-import { crossSiteError, isLocalRequest } from '../../../lib/live';
-import { maxLlmCalls, planContext, takeLlmCall } from '../../../lib/plan-context';
+import { crossSiteError } from '../../../lib/live';
+import { planContext } from '../../../lib/plan-context';
+import { requireApiUser } from '../../../lib/session';
+import { takePlanSlot } from '../../../lib/usage-guard';
 
 function fail(status: number, code: string, message: string) {
   return Response.json({ error: { code, message } }, { status });
@@ -16,11 +18,10 @@ export async function POST(request: Request) {
   if (crossSite) {
     return Response.json({ error: { code: 'FORBIDDEN', message: crossSite } }, { status: 403 });
   }
+  // Script writing can spend LLM credits, so only signed-in users on the allow-list may ask.
+  const signedIn = await requireApiUser();
+  if ('response' in signedIn) return signedIn.response;
   const { ctx, live } = planContext();
-  // Live script writing spends LLM credits, so only this computer may ask for it.
-  if (live && !isLocalRequest(request.headers)) {
-    return fail(403, 'LIVE_LOCAL_ONLY', 'Live runs can only be started from this computer.');
-  }
   let body: unknown;
   try {
     body = await request.json();
@@ -55,14 +56,13 @@ export async function POST(request: Request) {
   const input: PlanInput =
     mode === 'topic' ? { mode: 'topic', topic: rawText } : { mode: 'notes', notes: rawText };
 
+  // Live script writing spends LLM credits: counted per user per day (failed calls included).
+  if (live) {
+    const taken = await takePlanSlot('api/plan', signedIn.user.id);
+    if ('response' in taken) return taken.response;
+  }
+
   try {
-    if (live && !takeLlmCall(maxLlmCalls())) {
-      return fail(
-        429,
-        'LLM_DAILY_LIMIT',
-        `Today's limit of ${maxLlmCalls()} live script requests is used up. Raise AUTOZENLY_MAX_LLM_CALLS or try tomorrow.`,
-      );
-    }
     const storyboard = await plan(ctx, input, settings.data, {
       enabledVisuals: ENABLED_VISUALS,
     });

@@ -1,5 +1,9 @@
+import { requireApiUser } from '../../../../lib/session';
+
 /** Reports whether local API keys are present (booleans only; never returns key values). */
 export async function GET() {
+  const signedIn = await requireApiUser();
+  if ('response' in signedIn) return signedIn.response;
   const has = (name: string) => Boolean(process.env[name]?.trim());
   return Response.json(
     {

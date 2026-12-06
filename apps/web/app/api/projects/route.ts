@@ -9,13 +9,8 @@ import {
   type VersionEntry,
   writeProject,
 } from '../../../lib/jobs';
-import {
-  capError,
-  crossSiteError,
-  estimateRun,
-  isLocalRequest,
-  liveStatus,
-} from '../../../lib/live';
+import { capError, crossSiteError, estimateRun, liveStatus } from '../../../lib/live';
+import { writeOwner } from '../../../lib/ownership';
 import {
   dbEnabled,
   failQueuedJob,
@@ -25,6 +20,8 @@ import {
   runner,
   saveStartedProject,
 } from '../../../lib/projects-db';
+import { requireApiUser } from '../../../lib/session';
+import { takeLiveVideoSlot } from '../../../lib/usage-guard';
 
 function parseVersions(raw: unknown): VersionEntry[] | null {
   if (!Array.isArray(raw) || raw.length > 20) return null;
@@ -66,6 +63,9 @@ export async function POST(request: Request) {
   if (crossSite) {
     return Response.json({ error: { code: 'FORBIDDEN', message: crossSite } }, { status: 403 });
   }
+  const signedIn = await requireApiUser();
+  if ('response' in signedIn) return signedIn.response;
+  const { user } = signedIn;
   let body: unknown;
   try {
     body = await request.json();
@@ -108,11 +108,8 @@ export async function POST(request: Request) {
     versions = parsedVersions;
   }
 
+  // Live runs spend real credits: only signed-in users on the allow-list get here (above).
   const status = liveStatus();
-  // Backstop only: the Host header can be spoofed. The real guard is binding to 127.0.0.1.
-  if (status.live && !isLocalRequest(request.headers)) {
-    return fail(403, 'LIVE_LOCAL_ONLY', 'Live runs can only be started from this computer.');
-  }
   const estimate = estimateRun(storyboard.data, status);
   const overCap = capError(estimate, status);
   if (overCap) return fail(400, 'OVER_LIMIT', overCap);
@@ -129,6 +126,27 @@ export async function POST(request: Request) {
     );
   }
 
+  // Counted only once the run is confirmed, and given back if it then fails to start. Without
+  // a database on Vercel or in production the limit can't be counted, so live runs are refused.
+  let slot: { release: () => Promise<void> } | null = null;
+  if (status.live) {
+    const taken = await takeLiveVideoSlot('api/projects', user.id);
+    if ('response' in taken) return taken.response;
+    slot = taken.slot;
+  }
+  const releaseSlot = async () => {
+    if (slot) {
+      await slot
+        .release()
+        .catch((err) =>
+          console.error(
+            '[api/projects] could not give back the live slot:',
+            err instanceof Error ? err.message : err,
+          ),
+        );
+    }
+  };
+
   try {
     const startInput: StartInput =
       mode === 'topic'
@@ -138,14 +156,16 @@ export async function POST(request: Request) {
     if (runner() === 'worker') {
       // Queued for `pnpm worker`; the database must be up, or nothing would make the video.
       const { slug, files } = writeProject(startInput);
+      writeOwner(slug, user.id);
       let jobId: Awaited<ReturnType<typeof queueRun>>;
       try {
-        jobId = await queueRun(slug, startInput, { ...runOpts, files });
+        jobId = await queueRun(slug, startInput, { ...runOpts, files }, user.id);
       } catch (err) {
         console.error(
           '[api/projects] could not queue the run:',
           err instanceof Error ? err.message : err,
         );
+        await releaseSlot();
         return fail(
           503,
           'DB_UNAVAILABLE',
@@ -173,6 +193,7 @@ export async function POST(request: Request) {
           return true;
         });
         if (failed) {
+          await releaseSlot();
           return fail(
             503,
             'WORKER_START_FAILED',
@@ -183,26 +204,31 @@ export async function POST(request: Request) {
       return Response.json({ slug, live: status.live, estimate, queued: true }, { status: 202 });
     }
     const slug = startJob(startInput, runOpts);
+    // The run has started (and is counted), so a failure here is only logged.
+    try {
+      writeOwner(slug, user.id);
+    } catch (err) {
+      console.error('[api/projects] could not record the owner:', err);
+    }
     // Not awaited: a slow or stopped database must never delay the run starting.
-    void saveStartedProject(slug, startInput);
+    void saveStartedProject(slug, startInput, user.id);
     return Response.json({ slug, live: status.live, estimate }, { status: 202 });
   } catch (err) {
+    await releaseSlot();
     if (err instanceof JobBusyError) return fail(409, 'BUSY', err.message);
     console.error('[api/projects] failed to start job:', err);
     return fail(500, 'INTERNAL', 'Could not start the run.');
   }
 }
 
-/** This computer's saved projects, newest first (empty when no database is set up). */
-export async function GET(request: Request) {
+/** The signed-in user's saved projects, newest first (empty when no database is set up). */
+export async function GET() {
+  const signedIn = await requireApiUser();
+  if ('response' in signedIn) return signedIn.response;
   if (!dbEnabled()) return Response.json({ db: false, projects: [] });
-  // No sign-in yet, so saved projects are only listed for this computer.
-  if (!isLocalRequest(request.headers)) {
-    return fail(403, 'LOCAL_ONLY', 'Projects can only be listed on this computer.');
-  }
   try {
     const viaWorker = runner() === 'worker';
-    const projects = await listProjects(async (slug) =>
+    const projects = await listProjects(signedIn.user.id, async (slug) =>
       jobStatus(slug, viaWorker ? await queuedRun(slug) : undefined),
     );
     return Response.json({ db: true, projects }, { headers: { 'Cache-Control': 'no-store' } });

@@ -132,6 +132,14 @@
   height: 100%;
   border-radius: 999px;
 }
+.side-signout {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 .side-user {
   display: flex;
   align-items: center;

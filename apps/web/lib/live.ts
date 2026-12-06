@@ -89,19 +89,6 @@ export function capError(estimate: RunEstimate, status: LiveStatus): string | nu
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 
-/**
- * True when the request was addressed to this machine by a loopback name. Live runs spend
- * credits with no sign-in, so they are refused from other devices even if the server was
- * started bound to every interface.
- */
-export function isLocalRequest(headers: Headers): boolean {
-  const host = headers.get('host') ?? '';
-  const name = host.startsWith('[')
-    ? host.slice(0, host.indexOf(']') + 1)
-    : (host.split(':')[0] ?? '');
-  return LOCAL_HOSTS.has(name.toLowerCase());
-}
-
 /** One line for the editor: what a live run will spend, and whether it is over the cap. */
 export function estimateText(estimate: RunEstimate, status: LiveStatus): string {
   const parts = [

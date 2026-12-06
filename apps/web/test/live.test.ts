@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  capError,
-  crossSiteError,
-  estimateRun,
-  estimateText,
-  isLocalRequest,
-  liveStatus,
-} from '../lib/live';
+import { capError, crossSiteError, estimateRun, estimateText, liveStatus } from '../lib/live';
 
 const sb = {
   title: 'T',
@@ -84,20 +77,6 @@ describe('estimateRun and capError', () => {
     expect(capError(estimateRun(sb, tight), tight)).toMatch(/over the live limit of 500/);
     const offline = liveStatus({ AUTOZENLY_MAX_VOICE_CHARS: '500' });
     expect(capError(estimateRun(sb, offline), offline)).toBeNull();
-  });
-});
-
-describe('isLocalRequest', () => {
-  const h = (host: string) => new Headers({ host });
-  it('accepts loopback names with or without a port', () => {
-    for (const host of ['localhost:3000', '127.0.0.1:3000', '[::1]:3000', 'localhost']) {
-      expect(isLocalRequest(h(host))).toBe(true);
-    }
-  });
-  it('refuses LAN addresses and other names', () => {
-    for (const host of ['192.168.1.20:3000', 'evil.example', 'localhost.evil.example', '']) {
-      expect(isLocalRequest(h(host))).toBe(false);
-    }
   });
 });
 

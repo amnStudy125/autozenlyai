@@ -4,10 +4,10 @@
 
 ## Now
 
-- **Last updated:** 2026-11-30
+- **Last updated:** 2026-12-06
 - **Current phase:** Phase 3, Production on GCP (`autozenly-dev`, `us-central1`) + MongoDB Atlas (free tier)
 - **Direction (Aman, 2026-11-30):** run everything on localhost with live AI APIs; no cloud deploy yet. Plan: `/mnt/project-files/plans/local-live-plan.md` (6 steps)
-- **In progress:** local-live step 5, worker runs the videos (branch `feat/worker-runs`): with AUTOZENLY_RUNNER=worker, Generate saves the project and queues one "render" job in MongoDB; `pnpm worker` makes the video with `pnpm az make` (live runs need AUTOZENLY_LIVE=1 on the worker too and use the lower of the two voice caps, no pictures, one attempt, 10-min time limit, run stopped if the lease is lost or the worker exits). Steps 1–4 (#43, #42, #44, #47) plus #45, #46 merged. Sign-in parked on `feat/auth-signin`
+- **In progress:** plan steps 1.4–1.6 on `feat/google-signin`: Google-only sign-in (Auth.js v5, JWT sessions), private-beta allow-list (`AUTOZENLY_ALLOWED_EMAILS`; others see `/waitlist`), dashboard, editor and project/plan/revise/live/settings APIs need a signed-in allowed user (401 JSON / redirect to `/signin`), projects belong to their owner, live runs need sign-in instead of localhost (cap, estimate, confirm and CSRF guard kept) with 5 live videos per user per day (`AUTOZENLY_MAX_LIVE_VIDEOS_PER_DAY`, 429). Review fixes: live script writing (plan + revise) is capped per user per day in MongoDB (`AUTOZENLY_MAX_PLANS_PER_DAY`, default 20, 429; replaces the global `AUTOZENLY_MAX_LLM_CALLS`); without a database, both limits refuse live requests on Vercel or in production (503 `LIVE_LIMIT_UNAVAILABLE` / `PLAN_LIMIT_UNAVAILABLE`) and use memory only in local dev. Known: a live run that fails after it started still uses its daily slot (slots are given back only when the run could not be started). Needs code review and manual testing; Aman to create the Google OAuth client. Earlier: local-live step 5 (worker runs the videos)
 - **Next step:** step 6, Aman runs 3 live test videos on his Mac (needs Docker Desktop and his keys in .env)
 
 ## Open PRs (base `dev`)
@@ -84,19 +84,19 @@ Exit criteria (PRD): 10 test topics postable without edits · 60 s video renders
 
 ## Phase 3: Production · Gate 2: proves reliability
 
-| Item                                                             | Status                           |
-| ---------------------------------------------------------------- | -------------------------------- |
-| Auth.js (Google + email magic link)                              | ⬜ pending                       |
-| MongoDB Atlas + `repo-mongo` (collections, validators, indexes)  | ✅ done (code; Atlas M0 to link) |
-| Cloudflare R2 + `storage-r2`, signed URLs                        | ⬜ pending                       |
-| Cloud Tasks queues + `queue-cloudtasks`                          | ⬜ pending                       |
-| `apps/worker` (Cloud Run) with leases and heartbeats             | 🟡 in progress (local skeleton)  |
-| `apps/renderer` (Cloud Run, Chrome + FFmpeg)                     | ⬜ pending                       |
-| Cloud Scheduler sweepers (stuck jobs, cleanup)                   | ⬜ pending                       |
-| Web API routes (projects, plan, generate, status, download, ...) | ⬜ pending                       |
-| Usage caps, rate limits                                          | ⬜ pending                       |
-| Sentry, logging, alerts, Resend emails                           | ⬜ pending                       |
-| Terraform (`infra/`), staging + production environments          | ⬜ pending                       |
+| Item                                                             | Status                                        |
+| ---------------------------------------------------------------- | --------------------------------------------- |
+| Auth.js (Google + email magic link)                              | 🟡 Google built (`feat/google-signin`)        |
+| MongoDB Atlas + `repo-mongo` (collections, validators, indexes)  | ✅ done (code; Atlas M0 to link)              |
+| Cloudflare R2 + `storage-r2`, signed URLs                        | ⬜ pending                                    |
+| Cloud Tasks queues + `queue-cloudtasks`                          | ⬜ pending                                    |
+| `apps/worker` (Cloud Run) with leases and heartbeats             | 🟡 in progress (local skeleton)               |
+| `apps/renderer` (Cloud Run, Chrome + FFmpeg)                     | ⬜ pending                                    |
+| Cloud Scheduler sweepers (stuck jobs, cleanup)                   | ⬜ pending                                    |
+| Web API routes (projects, plan, generate, status, download, ...) | ⬜ pending                                    |
+| Usage caps, rate limits                                          | 🟡 live videos/day cap (`feat/google-signin`) |
+| Sentry, logging, alerts, Resend emails                           | ⬜ pending                                    |
+| Terraform (`infra/`), staging + production environments          | ⬜ pending                                    |
 
 ## Phase 4: Instagram publishing
 

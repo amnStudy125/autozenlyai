@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { requirePageUser } from '../../../lib/session';
 import { SettingsScreen } from './settings';
 
 export const metadata: Metadata = {
@@ -6,6 +7,7 @@ export const metadata: Metadata = {
   description: 'Default video settings and local pipeline status.',
 };
 
-export default function SettingsPage() {
+export default async function SettingsPage() {
+  await requirePageUser();
   return <SettingsScreen />;
 }
