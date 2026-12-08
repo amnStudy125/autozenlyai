@@ -1,7 +1,9 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { FOOTER_COLUMNS, NAV_ITEMS } from '../lib/site-links';
 
 function NavIcon({
   d,
@@ -49,17 +51,15 @@ export function BrandLogo({ small = false }: { small?: boolean }) {
   );
 }
 
-const NAV_ITEMS = [
-  { href: '/#how', label: 'How it works' },
-  { href: '/#features', label: 'Features' },
-  { href: '/#templates', label: 'Templates' },
-  { href: '/affiliates', label: 'Affiliates', badge: '25%' },
-  { href: '/#roadmap', label: 'Roadmap' },
-  { href: '/#faq', label: 'FAQ' },
-] as const;
+/** True when `href` is the current page or a section of it (e.g. /use-cases/teachers). */
+function isActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
-export function SiteHeader({ active = 'home' }: { active?: 'home' | 'affiliates' }) {
+export function SiteHeader({ active }: { active?: 'home' | 'affiliates' }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname() ?? '/';
+  const onAffiliates = active === 'affiliates' || isActive(pathname, '/affiliates');
 
   return (
     <header className="site-header">
@@ -71,7 +71,7 @@ export function SiteHeader({ active = 'home' }: { active?: 'home' | 'affiliates'
 
         <nav aria-label="Primary" className="row nav-links">
           {NAV_ITEMS.map((item) => {
-            const isCurrent = item.href === '/affiliates' && active === 'affiliates';
+            const isCurrent = isActive(pathname, item.href);
             return (
               <a
                 key={item.href}
@@ -87,11 +87,11 @@ export function SiteHeader({ active = 'home' }: { active?: 'home' | 'affiliates'
         </nav>
 
         <div className="row nav-actions">
-          <a href="/dashboard" className="btn-plain">
+          <a href="/signin" className="btn-plain">
             Sign in
           </a>
-          <a href={active === 'affiliates' ? '#apply' : '/#cta'} className="btn-dark">
-            {active === 'affiliates' ? 'Become a partner' : 'Join the beta'}
+          <a href={onAffiliates ? '#apply' : '/#cta'} className="btn-dark">
+            {onAffiliates ? 'Become a partner' : 'Join the beta'}
           </a>
           <button
             type="button"
@@ -117,7 +117,7 @@ export function SiteHeader({ active = 'home' }: { active?: 'home' | 'affiliates'
       {menuOpen && (
         <nav aria-label="Mobile" className="wrap mobile-drawer">
           {NAV_ITEMS.map((item) => {
-            const isCurrent = item.href === '/affiliates' && active === 'affiliates';
+            const isCurrent = isActive(pathname, item.href);
             return (
               <a
                 key={item.href}
@@ -132,15 +132,15 @@ export function SiteHeader({ active = 'home' }: { active?: 'home' | 'affiliates'
             );
           })}
           <div className="row mobile-actions">
-            <a href="/dashboard" className="btn-plain" onClick={() => setMenuOpen(false)}>
+            <a href="/signin" className="btn-plain" onClick={() => setMenuOpen(false)}>
               Sign in
             </a>
             <a
-              href={active === 'affiliates' ? '#apply' : '/#cta'}
+              href={onAffiliates ? '#apply' : '/#cta'}
               className="btn-dark"
               onClick={() => setMenuOpen(false)}
             >
-              {active === 'affiliates' ? 'Become a partner' : 'Join the beta'}
+              {onAffiliates ? 'Become a partner' : 'Join the beta'}
             </a>
           </div>
         </nav>
@@ -164,28 +164,16 @@ export function SiteFooter() {
           </p>
         </div>
 
-        <nav aria-label="Product" className="col footer-col">
-          <span className="footer-heading">Product</span>
-          <a href="/#how">How it works</a>
-          <a href="/#features">Features</a>
-          <a href="/#templates">Templates</a>
-          <a href="/#compare">Why AutoZenly</a>
-        </nav>
-
-        <nav aria-label="Partners" className="col footer-col">
-          <span className="footer-heading">Partners</span>
-          <a href="/affiliates">Affiliate program (25%)</a>
-          <a href="/affiliates#calculator">Earnings calculator</a>
-          <a href="/affiliates#apply">Apply as partner</a>
-          <a href="/#roadmap">Roadmap</a>
-        </nav>
-
-        <nav aria-label="Access" className="col footer-col">
-          <span className="footer-heading">Access</span>
-          <a href="/#cta">Join private beta</a>
-          <a href="/dashboard">Dashboard</a>
-          <a href="/#faq">FAQ</a>
-        </nav>
+        {FOOTER_COLUMNS.map((col) => (
+          <nav key={col.heading} aria-label={col.heading} className="col footer-col">
+            <span className="footer-heading">{col.heading}</span>
+            {col.links.map((link) => (
+              <a key={link.href} href={link.href}>
+                {link.label}
+              </a>
+            ))}
+          </nav>
+        ))}
       </div>
 
       <div className="row footer-bottom">
