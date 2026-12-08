@@ -164,7 +164,23 @@ export function ProjectEditor() {
     const override = TEMPLATES.some((t) => t.id === tplParam)
       ? (tplParam as EditorSettings['templateId'])
       : undefined;
-    setSettings(override ? { ...saved, templateId: override } : saved);
+    const lengthParam = Number(params.get('length'));
+    const lengthOverride = LENGTHS.find((n) => n === lengthParam);
+    setSettings({
+      ...saved,
+      ...(override ? { templateId: override } : {}),
+      ...(lengthOverride ? { lengthSec: lengthOverride } : {}),
+    });
+    // Topic or notes handed over from the Home page's "Write storyboard" box.
+    const modeParam = params.get('mode');
+    if (modeParam === 'topic' || modeParam === 'notes') setMode(modeParam);
+    try {
+      const handed = sessionStorage.getItem('az:handoff-topic');
+      if (handed) setTopic(handed.slice(0, 8000));
+      sessionStorage.removeItem('az:handoff-topic');
+    } catch {
+      // Storage blocked: start with an empty topic.
+    }
   }, []);
 
   // Scroll to top when moving between editor steps.
