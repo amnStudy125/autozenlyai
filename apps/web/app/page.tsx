@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { FAQ, ROADMAP, SHOWCASE, TEMPLATES, USE_CASES, WAVE } from '../lib/home-content';
+import { SiteFooter, SiteHeader } from './site-nav';
 import { WaitlistForm } from './waitlist-form';
 
 // The homepage, built from the approved Claude Design homepage ("Ink & Violet" theme).
@@ -33,24 +34,9 @@ const Icon = ({
 const Check = () => (
   <Icon size={14} stroke="var(--accent-text)" width={2.4} d={<path d="m5 12 5 5 9-10" />} />
 );
-
-function Logo({ small = false }: { small?: boolean }) {
-  const s = small ? 24 : 30;
-  return (
-    <span
-      className="logo-mark"
-      aria-hidden="true"
-      style={{ width: s, height: s, borderRadius: small ? 7 : 9 }}
-    >
-      <Icon
-        size={small ? 13 : 16}
-        stroke="var(--bg)"
-        width={small ? 2.4 : 2.2}
-        d={<path d="M5 5h14L5 19h14" />}
-      />
-    </span>
-  );
-}
+const Cross = () => (
+  <Icon size={14} stroke="var(--muted)" width={2.2} d={<path d="M18 6 6 18M6 6l12 12" />} />
+);
 
 function Heading({
   eyebrow,
@@ -77,27 +63,7 @@ function Heading({
 export default function Home() {
   return (
     <>
-      <header className="wrap row nav">
-        <a href="/" className="logo">
-          <Logo />
-          <span style={{ fontSize: 17, fontWeight: 600, letterSpacing: '-0.01em' }}>AutoZenly</span>
-        </a>
-        <nav aria-label="Primary" className="row nav-links">
-          <a href="#how">How it works</a>
-          <a href="#features">Features</a>
-          <a href="#templates">Templates</a>
-          <a href="#roadmap">Roadmap</a>
-          <a href="#faq">FAQ</a>
-        </nav>
-        <div className="row" style={{ alignItems: 'center', gap: 10 }}>
-          <a href="#cta" className="btn-plain">
-            Sign in
-          </a>
-          <a href="#cta" className="btn-dark">
-            Join the beta
-          </a>
-        </div>
-      </header>
+      <SiteHeader active="home" />
 
       <main>
         <section className="wrap row hero">
@@ -657,6 +623,76 @@ export default function Home() {
           </div>
         </section>
 
+        <section id="compare" aria-labelledby="compare-title" className="wrap col section" style={{ gap: 48 }}>
+          <div
+            className="row"
+            style={{ alignItems: 'flex-end', justifyContent: 'space-between', gap: 24 }}
+          >
+            <Heading eyebrow="Why AutoZenly" title="Hours of editing vs. one prompt." id="compare-title" />
+            <p className="lead">
+              Built for creators and teams who want clean, consistent explainers every day without
+              living in a timeline editor.
+            </p>
+          </div>
+          <div className="compare-grid">
+            <article className="card compare-card">
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>
+                  MANUAL WORKFLOW
+                </span>
+                <span className="badge">4–6 hours / video</span>
+              </div>
+              <h3>Traditional editing</h3>
+              <ul className="compare-list">
+                <li>
+                  <Cross />
+                  <span>Write script, record takes, clean audio, and time captions by hand</span>
+                </li>
+                <li>
+                  <Cross />
+                  <span>Keyframe charts, callouts, and transitions from scratch each post</span>
+                </li>
+                <li>
+                  <Cross />
+                  <span>$50–$150+ per outsourced freelance short with slow revisions</span>
+                </li>
+                <li>
+                  <Cross />
+                  <span>Fonts, margins, and pacing drift across every upload</span>
+                </li>
+              </ul>
+            </article>
+
+            <article className="card compare-card pro">
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="mono" style={{ fontSize: 12, color: 'var(--accent-text)' }}>
+                  WITH AUTOZENLY
+                </span>
+                <span className="badge now">~2 minutes</span>
+              </div>
+              <h3>Automated explainer engine</h3>
+              <ul className="compare-list">
+                <li>
+                  <Check />
+                  <span>Topic or notes turn into a structured 5–12 scene storyboard</span>
+                </li>
+                <li>
+                  <Check />
+                  <span>12 animated motion-graphics layouts + word-synced captions &amp; music</span>
+                </li>
+                <li>
+                  <Check />
+                  <span>Edit any line or ask for patch revisions in plain English</span>
+                </li>
+                <li>
+                  <Check />
+                  <span>Consistent 1080×1920 MP4 exports locked to your chosen template</span>
+                </li>
+              </ul>
+            </article>
+          </div>
+        </section>
+
         <section id="roadmap" aria-labelledby="road-title" className="wrap row section">
           <div className="col" style={{ flex: '1 1 340px', gap: 14 }}>
             <span className="eyebrow">Roadmap</span>
@@ -720,7 +756,38 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="cta" style={{ padding: '96px var(--pad) 40px' }}>
+        <section aria-labelledby="partner-title" className="wrap" style={{ paddingTop: 72 }}>
+          <div className="card row partner-banner">
+            <div className="col" style={{ gap: 12, flex: '1 1 420px' }}>
+              <span className="eyebrow">Partner program</span>
+              <h2
+                id="partner-title"
+                style={{ fontSize: 'clamp(26px, 3vw, 36px)', lineHeight: 1.1, fontWeight: 600, letterSpacing: '-0.025em' }}
+              >
+                Share AutoZenly and earn 25% recurring for life.
+              </h2>
+              <p className="muted" style={{ fontSize: 15, lineHeight: 1.6, maxWidth: 520 }}>
+                Recommend AutoZenly in your tutorials, Reels, or newsletter. Get a 60-day referral
+                cookie, ready-to-share vertical demo clips, and monthly payouts.
+              </p>
+              <div className="row partner-stats">
+                <span className="badge now">25% lifetime</span>
+                <span className="badge">60-day cookie</span>
+                <span className="badge">$50 min payout</span>
+              </div>
+            </div>
+            <div className="row" style={{ gap: 10, alignItems: 'center' }}>
+              <a href="/affiliates#calculator" className="btn-outline">
+                Calculate earnings
+              </a>
+              <a href="/affiliates" className="btn-dark" style={{ height: 48, padding: '0 20px' }}>
+                Explore affiliate program →
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <section id="cta" style={{ padding: '72px var(--pad) 40px' }}>
           <div className="row dark cta">
             <div
               className="glow"
@@ -776,18 +843,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="wrap row footer">
-        <span className="logo" style={{ color: 'var(--ink)', fontWeight: 600 }}>
-          <Logo small />
-          AutoZenly
-        </span>
-        <nav aria-label="Footer" className="row" style={{ gap: 24 }}>
-          <a href="#how">How it works</a>
-          <a href="#features">Features</a>
-          <a href="#roadmap">Roadmap</a>
-        </nav>
-        <span>© 2026 AutoZenly</span>
-      </footer>
+      <SiteFooter />
     </>
   );
 }
