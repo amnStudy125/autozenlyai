@@ -1,6 +1,8 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { DASHBOARD_TO_EDITOR_TEMPLATE } from '../../lib/editor-content';
 import { DashboardShell, Svg } from './shell';
 
 const Chevron = () => (
@@ -30,6 +32,7 @@ const MODES = [
   },
 ] as const;
 
+// Dashboard template ids → the editor's template ids.
 const TEMPLATES = [
   {
     id: 'clean',
@@ -192,6 +195,26 @@ export function Dashboard() {
 
   const cur = MODES.find((m) => m.id === mode) ?? MODES[0];
   const tpl = TEMPLATES.find((t) => t.id === template) ?? TEMPLATES[0];
+  const router = useRouter();
+
+  // Open the editor with this topic (or notes), length and template filled in.
+  function writeStoryboard() {
+    if (mode === 'brainstorm') return;
+    const params = new URLSearchParams({
+      mode: mode === 'notes' ? 'notes' : 'topic',
+      length: String(length),
+      template: DASHBOARD_TO_EDITOR_TEMPLATE[template],
+    });
+    // The text goes through sessionStorage: notes can be too long for a URL.
+    try {
+      const text = idea.trim();
+      if (text) sessionStorage.setItem('az:handoff-topic', text);
+      else sessionStorage.removeItem('az:handoff-topic');
+    } catch {
+      // Storage blocked: the editor just opens empty.
+    }
+    router.push(`/projects/new?${params.toString()}`);
+  }
   // Real projects from the local database; the samples show until there are any.
   const [saved, setSaved] = useState<Card[] | null>(null);
   useEffect(() => {
@@ -302,7 +325,13 @@ export function Dashboard() {
               <Chevron />
             </button>
           </div>
-          <button type="button" className="go">
+          <button
+            type="button"
+            className="go"
+            disabled={mode === 'brainstorm'}
+            title={mode === 'brainstorm' ? 'Brainstorm is coming soon' : undefined}
+            onClick={writeStoryboard}
+          >
             <Svg size={16}>
               <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" />
               <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />

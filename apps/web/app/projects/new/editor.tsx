@@ -150,6 +150,8 @@ export function ProjectEditor() {
   const [live, setLive] = useState<LiveInfo | null>(null);
   const [liveEstimate, setLiveEstimate] = useState<LiveEstimate | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // Whether the run in progress (or just finished) was started in live mode.
+  const [runLive, setRunLive] = useState(false);
   const [chat, setChat] = useState<ChatMessage[]>([]);
   const [revisionInput, setRevisionInput] = useState('');
   const [revising, setRevising] = useState(false);
@@ -164,7 +166,23 @@ export function ProjectEditor() {
     const override = TEMPLATES.some((t) => t.id === tplParam)
       ? (tplParam as EditorSettings['templateId'])
       : undefined;
-    setSettings(override ? { ...saved, templateId: override } : saved);
+    const lengthParam = Number(params.get('length'));
+    const lengthOverride = LENGTHS.find((n) => n === lengthParam);
+    setSettings({
+      ...saved,
+      ...(override ? { templateId: override } : {}),
+      ...(lengthOverride ? { lengthSec: lengthOverride } : {}),
+    });
+    // Topic or notes handed over from the Home page's "Write storyboard" box.
+    const modeParam = params.get('mode');
+    if (modeParam === 'topic' || modeParam === 'notes') setMode(modeParam);
+    try {
+      const handed = sessionStorage.getItem('az:handoff-topic');
+      if (handed) setTopic(handed.slice(0, 8000));
+      sessionStorage.removeItem('az:handoff-topic');
+    } catch {
+      // Storage blocked: start with an empty topic.
+    }
   }, []);
 
   // Scroll to top when moving between editor steps.
@@ -288,6 +306,7 @@ export function ProjectEditor() {
     setVideoUrl(null);
     setGenIndex(0);
     setStarting(true);
+    const confirmLive = live?.live === true;
     try {
       const res = await fetch('/api/projects', {
         method: 'POST',
@@ -298,7 +317,7 @@ export function ProjectEditor() {
           settings: toSettings(settings),
           storyboard,
           versions: versions.slice(-MAX_VERSIONS),
-          confirmLive: live?.live === true,
+          confirmLive,
         }),
       });
       const data = (await res.json()) as { slug: string } | { error?: { message?: string } | null };
@@ -306,6 +325,7 @@ export function ProjectEditor() {
         setError(('error' in data ? data.error?.message : undefined) ?? 'Could not start the run.');
         return;
       }
+      setRunLive(confirmLive);
       setJobSlug(data.slug);
       setStep('generating');
     } catch {
@@ -922,8 +942,9 @@ export function ProjectEditor() {
               ))}
             </ol>
             <p className="editor-sub">
-              Offline run with stand-in voice and pictures — no API calls and no credits used. About
-              a minute.
+              {runLive
+                ? 'Live run: real voice and captions. This uses your ElevenLabs and Deepgram credits and takes a few minutes.'
+                : 'Offline run with stand-in voice and pictures — no API calls and no credits used. About a minute.'}
             </p>
           </section>
         )}
@@ -939,7 +960,9 @@ export function ProjectEditor() {
                   previewInput && <Preview input={previewInput} />
                 )}
                 <span className="editor-sample-tag">
-                  {videoUrl ? 'Rendered MP4 · offline voice' : 'Live preview · estimated'}
+                  {videoUrl
+                    ? `Rendered MP4 · ${runLive ? 'live' : 'offline'} voice`
+                    : 'Live preview · estimated'}
                 </span>
               </div>
             </div>
@@ -995,7 +1018,9 @@ export function ProjectEditor() {
               </div>
               <p className="editor-sub">
                 {videoUrl
-                  ? 'Made offline with a stand-in voice and pictures. Real voices come with API keys.'
+                  ? runLive
+                    ? 'Made with a real voice and word-timed captions.'
+                    : 'Made offline with a stand-in voice and pictures. Real voices come with API keys.'
                   : 'This preview uses estimated timing.'}
               </p>
             </div>
