@@ -72,14 +72,15 @@ export function AffiliatesCalculator() {
         </div>
 
         <p style={{ fontSize: 13, lineHeight: 1.55, color: 'var(--dark-muted)' }}>
-          Illustrative launch tiers shown. At <strong style={{ color: '#fff' }}>25%</strong>{' '}
-          lifetime recurring, every renewal adds to your monthly payout automatically.
+          Illustrative example only, based on the planned{' '}
+          <strong style={{ color: '#fff' }}>25%</strong> recurring rate and draft launch prices. Not
+          a promise of earnings; final terms come before launch.
         </p>
       </div>
 
       <div className="col aff-calc-out">
         <span className="mono" style={{ fontSize: 12, color: 'var(--accent-on-dark)' }}>
-          ESTIMATED RECURRING PAYOUT (25%)
+          ILLUSTRATIVE MONTHLY PAYOUT (PLANNED 25%)
         </span>
         <div className="aff-calc-num">
           ${monthly.toLocaleString('en-US')}
@@ -90,7 +91,7 @@ export function AffiliatesCalculator() {
           <strong className="mono">${yearly.toLocaleString('en-US')}/yr</strong>
         </div>
         <a href="#apply" className="btn-accent" style={{ justifyContent: 'center', marginTop: 8 }}>
-          Lock in 25% lifetime rate →
+          Join the partner waitlist →
         </a>
       </div>
     </div>

@@ -103,11 +103,7 @@ export function SiteHeader({ active }: { active?: 'home' | 'affiliates' }) {
             <NavIcon
               size={20}
               d={
-                menuOpen ? (
-                  <path d="M18 6 6 18M6 6l12 12" />
-                ) : (
-                  <path d="M4 7h16M4 12h16M4 17h16" />
-                )
+                menuOpen ? <path d="M18 6 6 18M6 6l12 12" /> : <path d="M4 7h16M4 12h16M4 17h16" />
               }
             />
           </button>

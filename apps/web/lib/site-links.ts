@@ -5,7 +5,7 @@ export const NAV_ITEMS = [
   { href: '/use-cases', label: 'Use cases' },
   { href: '/templates', label: 'Templates' },
   { href: '/pricing', label: 'Pricing' },
-  { href: '/affiliates', label: 'Affiliates', badge: '25%' },
+  { href: '/affiliates', label: 'Affiliates', badge: 'Soon' },
 ] as const;
 
 export const FOOTER_COLUMNS = [

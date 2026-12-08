@@ -623,12 +623,21 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="compare" aria-labelledby="compare-title" className="wrap col section" style={{ gap: 48 }}>
+        <section
+          id="compare"
+          aria-labelledby="compare-title"
+          className="wrap col section"
+          style={{ gap: 48 }}
+        >
           <div
             className="row"
             style={{ alignItems: 'flex-end', justifyContent: 'space-between', gap: 24 }}
           >
-            <Heading eyebrow="Why AutoZenly" title="Hours of editing vs. one prompt." id="compare-title" />
+            <Heading
+              eyebrow="Why AutoZenly"
+              title="Hours of editing vs. one prompt."
+              id="compare-title"
+            />
             <p className="lead">
               Built for creators and teams who want clean, consistent explainers every day without
               living in a timeline editor.
@@ -636,7 +645,10 @@ export default function Home() {
           </div>
           <div className="compare-grid">
             <article className="card compare-card">
-              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <div
+                className="row"
+                style={{ justifyContent: 'space-between', alignItems: 'center' }}
+              >
                 <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>
                   MANUAL WORKFLOW
                 </span>
@@ -664,7 +676,10 @@ export default function Home() {
             </article>
 
             <article className="card compare-card pro">
-              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <div
+                className="row"
+                style={{ justifyContent: 'space-between', alignItems: 'center' }}
+              >
                 <span className="mono" style={{ fontSize: 12, color: 'var(--accent-text)' }}>
                   WITH AUTOZENLY
                 </span>
@@ -678,7 +693,9 @@ export default function Home() {
                 </li>
                 <li>
                   <Check />
-                  <span>12 animated motion-graphics layouts + word-synced captions &amp; music</span>
+                  <span>
+                    12 animated motion-graphics layouts + word-synced captions &amp; music
+                  </span>
                 </li>
                 <li>
                   <Check />
@@ -762,18 +779,23 @@ export default function Home() {
               <span className="eyebrow">Partner program</span>
               <h2
                 id="partner-title"
-                style={{ fontSize: 'clamp(26px, 3vw, 36px)', lineHeight: 1.1, fontWeight: 600, letterSpacing: '-0.025em' }}
+                style={{
+                  fontSize: 'clamp(26px, 3vw, 36px)',
+                  lineHeight: 1.1,
+                  fontWeight: 600,
+                  letterSpacing: '-0.025em',
+                }}
               >
-                Share AutoZenly and earn 25% recurring for life.
+                Share AutoZenly and earn a planned 25% recurring commission.
               </h2>
               <p className="muted" style={{ fontSize: 15, lineHeight: 1.6, maxWidth: 520 }}>
-                Recommend AutoZenly in your tutorials, Reels, or newsletter. Get a 60-day referral
-                cookie, ready-to-share vertical demo clips, and monthly payouts.
+                Recommend AutoZenly in your tutorials, Reels, or newsletter. Join the partner
+                waitlist for ready-to-share demo clips. Final terms come before launch.
               </p>
               <div className="row partner-stats">
-                <span className="badge now">25% lifetime</span>
-                <span className="badge">60-day cookie</span>
-                <span className="badge">$50 min payout</span>
+                <span className="badge now">Coming soon</span>
+                <span className="badge">Planned 25%</span>
+                <span className="badge">Illustrative terms</span>
               </div>
             </div>
             <div className="row" style={{ gap: 10, alignItems: 'center' }}>

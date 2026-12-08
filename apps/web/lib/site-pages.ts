@@ -17,14 +17,24 @@ export interface SitePageContent {
 export const SITE_PAGES = {
   features: {
     title: 'Features',
-    description: 'Everything AutoZenly does to turn a topic or notes into a finished 9:16 explainer video.',
+    description:
+      'Everything AutoZenly does to turn a topic or notes into a finished 9:16 explainer video.',
     eyebrow: 'Features',
     heading: 'From idea to finished explainer',
     lead: 'AutoZenly writes the script, voices it, animates every scene and syncs the captions, ready for Reels, Shorts and TikTok.',
     points: [
-      { title: 'AI storyboard', desc: 'A scene-by-scene plan from a topic or your notes, which you can edit before spending any voice credits.' },
-      { title: 'Voice and captions', desc: 'Natural voiceover with word-timed captions placed inside the safe zone.' },
-      { title: 'Motion graphics', desc: 'Title cards, comparisons, process flows, charts and lists, animated in one consistent look.' },
+      {
+        title: 'AI storyboard',
+        desc: 'A scene-by-scene plan from a topic or your notes, which you can edit before spending any voice credits.',
+      },
+      {
+        title: 'Voice and captions',
+        desc: 'Natural voiceover with word-timed captions placed inside the safe zone.',
+      },
+      {
+        title: 'Motion graphics',
+        desc: 'Title cards, comparisons, process flows, charts and lists, animated in one consistent look.',
+      },
     ],
   },
   'how-it-works': {
@@ -34,9 +44,18 @@ export const SITE_PAGES = {
     heading: 'Four steps, a few minutes',
     lead: 'Type a topic, review the storyboard, press Generate, then download a 1080x1920 MP4.',
     points: [
-      { title: '1. Idea', desc: 'A topic, your lesson notes, or a broad subject to brainstorm from.' },
-      { title: '2. Storyboard', desc: 'Read and edit every scene, or ask for changes in plain words.' },
-      { title: '3. Generate and post', desc: 'Voice, motion, captions and music are rendered into one MP4 you can post anywhere.' },
+      {
+        title: '1. Idea',
+        desc: 'A topic, your lesson notes, or a broad subject to brainstorm from.',
+      },
+      {
+        title: '2. Storyboard',
+        desc: 'Read and edit every scene, or ask for changes in plain words.',
+      },
+      {
+        title: '3. Generate and post',
+        desc: 'Voice, motion, captions and music are rendered into one MP4 you can post anywhere.',
+      },
     ],
   },
   templates: {
@@ -59,8 +78,15 @@ export const SITE_PAGES = {
     lead: 'Invited beta users make videos at no cost while we finish the product. Paid plans will be announced before launch.',
     points: [
       { title: 'Beta', desc: 'Free for invited users, with a daily video limit.' },
-      { title: 'Creator and Team plans', desc: 'Coming at launch. Join the waitlist to hear first.' },
-      { title: 'Affiliates', desc: 'Partners earn 25% recurring commission on paid plans.', href: '/affiliates' },
+      {
+        title: 'Creator and Team plans',
+        desc: 'Coming at launch. Join the waitlist to hear first.',
+      },
+      {
+        title: 'Affiliates',
+        desc: 'Coming soon. Planned: 25% recurring commission on paid plans.',
+        href: '/affiliates',
+      },
     ],
   },
   'use-cases': {
@@ -70,10 +96,26 @@ export const SITE_PAGES = {
     heading: 'Explainers for every audience',
     lead: 'Short vertical explainers that teach one idea clearly, for the people who make them most.',
     points: [
-      { title: 'Teachers & courses', desc: 'Turn lesson notes into short revision videos.', href: '/use-cases/teachers' },
-      { title: 'Creators', desc: 'Post a daily Reel or Short without filming.', href: '/use-cases/creators' },
-      { title: 'Marketing & SaaS', desc: 'Explain a feature or a product in 30 seconds.', href: '/use-cases/marketing' },
-      { title: 'Finance & facts', desc: 'Make numbers and concepts easy to follow.', href: '/use-cases/finance' },
+      {
+        title: 'Teachers & courses',
+        desc: 'Turn lesson notes into short revision videos.',
+        href: '/use-cases/teachers',
+      },
+      {
+        title: 'Creators',
+        desc: 'Post a daily Reel or Short without filming.',
+        href: '/use-cases/creators',
+      },
+      {
+        title: 'Marketing & SaaS',
+        desc: 'Explain a feature or a product in 30 seconds.',
+        href: '/use-cases/marketing',
+      },
+      {
+        title: 'Finance & facts',
+        desc: 'Make numbers and concepts easy to follow.',
+        href: '/use-cases/finance',
+      },
     ],
   },
   'use-cases/teachers': {
@@ -83,7 +125,10 @@ export const SITE_PAGES = {
     heading: 'Lesson notes in, revision videos out',
     lead: 'Paste your notes and AutoZenly keeps your facts, splits them into scenes and voices them clearly.',
     points: [
-      { title: 'Keeps your facts', desc: 'Notes mode follows what you wrote instead of inventing new content.' },
+      {
+        title: 'Keeps your facts',
+        desc: 'Notes mode follows what you wrote instead of inventing new content.',
+      },
       { title: 'Chalkboard look', desc: 'A friendly classroom style that suits younger learners.' },
       { title: 'Short and focused', desc: 'One idea per video, 30 to 90 seconds.' },
     ],
@@ -109,12 +154,16 @@ export const SITE_PAGES = {
     points: [
       { title: 'From your brief', desc: 'Paste the brief and get a scene plan you can edit.' },
       { title: 'On-brand looks', desc: 'Templates now; brand kits are on the roadmap.' },
-      { title: 'Fast revisions', desc: 'Ask for changes in plain words and keep the last 20 versions.' },
+      {
+        title: 'Fast revisions',
+        desc: 'Ask for changes in plain words and keep the last 20 versions.',
+      },
     ],
   },
   'use-cases/finance': {
     title: 'For finance and fact explainers',
-    description: 'Make money topics and numbers easy to follow with animated charts and comparisons.',
+    description:
+      'Make money topics and numbers easy to follow with animated charts and comparisons.',
     eyebrow: 'Use case · Finance',
     heading: 'Numbers people can follow',
     lead: 'Counters, charts and side-by-side comparisons turn dense topics into a clear story.',
@@ -143,8 +192,14 @@ export const SITE_PAGES = {
     heading: 'What changed recently',
     lead: 'A short log of what we shipped during the private beta.',
     points: [
-      { title: 'December 2026', desc: 'Google sign-in for beta users, live voice and captions in the cloud.' },
-      { title: 'November 2026', desc: 'Storyboard editor, revision chat, three templates, background music.' },
+      {
+        title: 'December 2026',
+        desc: 'Google sign-in for beta users, live voice and captions in the cloud.',
+      },
+      {
+        title: 'November 2026',
+        desc: 'Storyboard editor, revision chat, three templates, background music.',
+      },
       { title: 'Coming up', desc: 'See the roadmap for what is next.', href: '/roadmap' },
     ],
   },
@@ -155,9 +210,18 @@ export const SITE_PAGES = {
     heading: 'AutoZenly vs InVideo',
     lead: 'InVideo is a broad video editor with stock footage. AutoZenly focuses on motion-graphics explainers for one idea at a time.',
     points: [
-      { title: 'Explainers first', desc: 'Scenes are built for teaching: flows, comparisons, charts and lists.' },
-      { title: 'Storyboard before credits', desc: 'Review and edit every scene before voice credits are spent.' },
-      { title: 'Full comparison', desc: 'A detailed side-by-side table is coming in a later update.' },
+      {
+        title: 'Explainers first',
+        desc: 'Scenes are built for teaching: flows, comparisons, charts and lists.',
+      },
+      {
+        title: 'Storyboard before credits',
+        desc: 'Review and edit every scene before voice credits are spent.',
+      },
+      {
+        title: 'Full comparison',
+        desc: 'A detailed side-by-side table is coming in a later update.',
+      },
     ],
   },
   'compare/pictory': {
@@ -169,7 +233,10 @@ export const SITE_PAGES = {
     points: [
       { title: 'Animated scenes', desc: 'Motion graphics instead of stock clips.' },
       { title: 'Vertical by default', desc: 'Every video is 1080x1920 for short-form apps.' },
-      { title: 'Full comparison', desc: 'A detailed side-by-side table is coming in a later update.' },
+      {
+        title: 'Full comparison',
+        desc: 'A detailed side-by-side table is coming in a later update.',
+      },
     ],
   },
   'compare/fliki': {
@@ -181,7 +248,10 @@ export const SITE_PAGES = {
     points: [
       { title: 'Designed templates', desc: 'Every scene follows one consistent look.' },
       { title: 'Edit by chatting', desc: 'Ask for changes in plain words and compare versions.' },
-      { title: 'Full comparison', desc: 'A detailed side-by-side table is coming in a later update.' },
+      {
+        title: 'Full comparison',
+        desc: 'A detailed side-by-side table is coming in a later update.',
+      },
     ],
   },
   examples: {
@@ -204,7 +274,10 @@ export const SITE_PAGES = {
     lead: 'Articles on hooks, pacing, captions and growing with short-form video are on the way.',
     points: [
       { title: 'Writing a hook', desc: 'How to earn the first two seconds.' },
-      { title: 'One idea per video', desc: 'Why short explainers work best when they stay narrow.' },
+      {
+        title: 'One idea per video',
+        desc: 'Why short explainers work best when they stay narrow.',
+      },
       { title: 'Captions that help', desc: 'Readable captions for viewers on mute.' },
     ],
   },
@@ -215,7 +288,10 @@ export const SITE_PAGES = {
     heading: 'Help and common questions',
     lead: 'Quick answers while the full help centre is being written.',
     points: [
-      { title: 'How do I get access?', desc: 'AutoZenly is in private beta. Join the waitlist on the homepage.' },
+      {
+        title: 'How do I get access?',
+        desc: 'AutoZenly is in private beta. Join the waitlist on the homepage.',
+      },
       { title: 'What do I get?', desc: 'A 1080x1920 MP4 with voice, captions and music.' },
       { title: 'Need a hand?', desc: 'Write to us from the contact page.', href: '/contact' },
     ],
@@ -228,8 +304,15 @@ export const SITE_PAGES = {
     lead: 'AutoZenly helps teachers, creators and teams turn what they know into short videos people finish watching.',
     points: [
       { title: 'Clarity first', desc: 'Every design choice serves understanding.' },
-      { title: 'You stay in control', desc: 'Review and edit the storyboard before anything is generated.' },
-      { title: 'Built in the open', desc: 'See what we are working on in the roadmap.', href: '/roadmap' },
+      {
+        title: 'You stay in control',
+        desc: 'Review and edit the storyboard before anything is generated.',
+      },
+      {
+        title: 'Built in the open',
+        desc: 'See what we are working on in the roadmap.',
+        href: '/roadmap',
+      },
     ],
   },
   contact: {
@@ -239,7 +322,10 @@ export const SITE_PAGES = {
     heading: 'Talk to us',
     lead: 'Questions, partnership ideas or feedback on the beta are welcome.',
     points: [
-      { title: 'Beta access', desc: 'Join the waitlist on the homepage and we will invite you as spots open.' },
+      {
+        title: 'Beta access',
+        desc: 'Join the waitlist on the homepage and we will invite you as spots open.',
+      },
       { title: 'Partners', desc: 'Apply to the affiliate program.', href: '/affiliates' },
       { title: 'Feedback', desc: 'A contact form is coming soon.' },
     ],

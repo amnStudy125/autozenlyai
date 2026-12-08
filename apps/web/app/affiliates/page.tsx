@@ -6,14 +6,14 @@ import { AffiliatesCalculator } from './affiliates-calculator';
 export const metadata: Metadata = {
   title: 'Affiliate Partner Program · AutoZenly',
   description:
-    'Earn 25% lifetime recurring commission sharing AutoZenly — the AI explainer video generator for Reels, Shorts, and TikTok.',
+    'Join the AutoZenly partner waitlist. Planned: 25% recurring commission for sharing AutoZenly — the AI explainer video generator for Reels, Shorts, and TikTok.',
 };
 
 const PERKS = [
   {
-    eyebrow: '25% LIFETIME',
+    eyebrow: 'PLANNED 25%',
     title: 'True recurring revenue',
-    desc: 'Earn 25% on every subscription renewal — monthly or annual — for as long as your referred creator stays subscribed.',
+    desc: 'The planned rate is 25% on every subscription renewal, monthly or annual, for as long as your referred creator stays subscribed.',
   },
   {
     eyebrow: '60-DAY COOKIE',
@@ -41,7 +41,7 @@ const PARTNER_STEPS = [
   {
     n: '03',
     title: 'Get paid every month',
-    desc: 'Track clicks, signups, and recurring commissions in real time. Payouts settle monthly once you pass the $50 threshold.',
+    desc: 'Track clicks, signups, and recurring commissions in real time. Planned: payouts settle monthly above a $50 threshold.',
   },
 ] as const;
 
@@ -69,15 +69,15 @@ const AUDIENCES = [
 const RULES = [
   {
     q: 'How much commission do partners earn?',
-    a: 'Partners earn 25% recurring commission on net subscription revenue for every paying customer referred through their link or personal creator code.',
+    a: 'Planned terms: partners earn 25% recurring commission on net subscription revenue for every paying customer referred through their link or personal creator code.',
   },
   {
     q: 'How long does the referral cookie last?',
-    a: '60 days from the visitor’s click. If they create an account within 60 days and upgrade to a paid plan, the conversion is attributed to you.',
+    a: 'Planned: 60 days from the visitor’s click. If they create an account within 60 days and upgrade to a paid plan, the conversion is attributed to you.',
   },
   {
     q: 'When and how are payouts sent?',
-    a: 'Commissions clear after a 30-day refund hold and pay out monthly once your approved balance reaches $50 USD (via Wise, PayPal, or bank transfer).',
+    a: 'Planned: commissions clear after a 30-day refund hold and pay out monthly once your approved balance reaches $50 USD (via Wise, PayPal, or bank transfer).',
   },
   {
     q: 'Are there promotion rules?',
@@ -85,7 +85,7 @@ const RULES = [
   },
   {
     q: 'Can I join during the private beta?',
-    a: 'Yes. Early beta partners get priority onboarding, free test video credits to film demos, and lock in the 25% lifetime recurring tier at launch.',
+    a: 'Yes. Early beta partners get priority onboarding, free test video credits to film demos, and first access to the planned 25% recurring tier at launch.',
   },
 ] as const;
 
@@ -109,12 +109,12 @@ export default function AffiliatesPage() {
           <div className="col hero-copy">
             <span className="pill card">
               <span className="dot" aria-hidden="true" />
-              Partner program · 25% lifetime recurring
+              Partner program · coming soon
             </span>
-            <h1 className="h1">Share AutoZenly. Earn 25% every month.</h1>
+            <h1 className="h1">Share AutoZenly. Earn recurring commission.</h1>
             <p className="hero-sub">
-              Introduce creators, educators, and teams to the AI explainer video engine. Earn 25%
-              recurring commission on every renewal — with a 60-day cookie window.
+              Introduce creators, educators, and teams to the AI explainer video engine. The planned
+              terms are 25% recurring commission on every renewal, with a 60-day cookie window.
             </p>
             <div className="row" style={{ gap: 12, alignItems: 'center' }}>
               <a href="#apply" className="btn-accent" style={{ height: 50, padding: '0 24px' }}>
@@ -125,7 +125,7 @@ export default function AffiliatesPage() {
               </a>
             </div>
             <div className="row ticks">
-              <span>25% lifetime recurring</span>
+              <span>Planned: 25% recurring</span>
               <span>·</span>
               <span>60-day attribution</span>
               <span>·</span>
@@ -163,7 +163,7 @@ export default function AffiliatesPage() {
               >
                 <div className="col" style={{ gap: 2 }}>
                   <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
-                    MONTHLY PAYOUT
+                    EXAMPLE PAYOUT
                   </span>
                   <span style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em' }}>
                     $1,170
@@ -184,7 +184,10 @@ export default function AffiliatesPage() {
         </section>
 
         <section className="wrap col section" style={{ paddingTop: 32 }}>
-          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+          <div
+            className="grid"
+            style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}
+          >
             {PERKS.map((p) => (
               <article key={p.title} className="card bento aff-perk">
                 <span className="eyebrow">{p.eyebrow}</span>
@@ -217,7 +220,10 @@ export default function AffiliatesPage() {
             <span className="eyebrow">How it works</span>
             <h2 className="h2">Three steps from link to monthly payout.</h2>
           </div>
-          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+          <div
+            className="grid"
+            style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}
+          >
             {PARTNER_STEPS.map((s) => (
               <article key={s.n} className="card step" style={{ minHeight: 230 }}>
                 <span className="eyebrow">STEP {s.n}</span>
@@ -235,7 +241,10 @@ export default function AffiliatesPage() {
             <span className="eyebrow">Who it is for</span>
             <h2 className="h2">Built for creators who teach, review, or advise.</h2>
           </div>
-          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+          <div
+            className="grid"
+            style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}
+          >
             {AUDIENCES.map((a) => (
               <article key={a.title} className="col card use">
                 {/* biome-ignore lint/performance/noImgElement: matches homepage use-case cards */}
@@ -263,7 +272,14 @@ export default function AffiliatesPage() {
                     +
                   </span>
                 </summary>
-                <p style={{ paddingBottom: 22, fontSize: 15, lineHeight: 1.65, color: 'var(--muted)' }}>
+                <p
+                  style={{
+                    paddingBottom: 22,
+                    fontSize: 15,
+                    lineHeight: 1.65,
+                    color: 'var(--muted)',
+                  }}
+                >
                   {item.a}
                 </p>
               </details>
@@ -324,15 +340,15 @@ export default function AffiliatesPage() {
               </span>
               <div className="aff-summary-row">
                 <span>Commission</span>
-                <strong>25% lifetime recurring</strong>
+                <strong>25% recurring (planned)</strong>
               </div>
               <div className="aff-summary-row">
                 <span>Cookie duration</span>
-                <strong>60 days</strong>
+                <strong>60 days (planned)</strong>
               </div>
               <div className="aff-summary-row">
                 <span>Payout threshold</span>
-                <strong>$50 USD / monthly</strong>
+                <strong>$50 USD / monthly (planned)</strong>
               </div>
               <div className="aff-summary-row">
                 <span>Beta perk</span>
@@ -341,6 +357,11 @@ export default function AffiliatesPage() {
             </div>
           </div>
         </section>
+        <p className="wrap muted aff-disclaimer">
+          The partner program isn’t live yet. The rate, cookie window, payout threshold and timing
+          shown here are planned and may change; final terms will be published before launch.
+          Earnings figures are illustrative examples, not a promise of income.
+        </p>
       </main>
 
       <SiteFooter />

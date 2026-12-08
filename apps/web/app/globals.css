@@ -768,7 +768,9 @@ details[open] .plus {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: border-color 0.15s ease, transform 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease;
 }
 .btn-outline:hover {
   border-color: var(--ink);
@@ -776,7 +778,9 @@ details[open] .plus {
 }
 .btn-dark,
 .btn-accent {
-  transition: transform 0.15s ease, opacity 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    opacity 0.15s ease;
 }
 .btn-dark:hover,
 .btn-accent:hover {
@@ -785,7 +789,9 @@ details[open] .plus {
 }
 .bento,
 .use {
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
 .bento:hover,
 .use:hover {
@@ -1103,6 +1109,13 @@ details[open] .plus {
   .footer-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.aff-disclaimer {
+  padding-block: 24px 48px;
+  font-size: 13px;
+  line-height: 1.6;
+  max-width: 900px;
 }
 
 /* Public site pages (shared layout until each page gets its full design). */
