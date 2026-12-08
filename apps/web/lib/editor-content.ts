@@ -22,6 +22,13 @@ export const TEMPLATES = [
   },
 ] as const;
 
+/** Home dashboard template ids mapped to the editor template ids above. */
+export const DASHBOARD_TO_EDITOR_TEMPLATE = {
+  clean: 'clean-light',
+  bold: 'bold-dark',
+  chalk: 'chalkboard',
+} as const satisfies Record<string, (typeof TEMPLATES)[number]['id']>;
+
 export const VOICES = [
   { id: 'brian', name: 'Brian' },
   { id: 'rachel', name: 'Rachel' },

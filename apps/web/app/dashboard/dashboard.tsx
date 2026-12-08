@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { DASHBOARD_TO_EDITOR_TEMPLATE } from '../../lib/editor-content';
 import { DashboardShell, Svg } from './shell';
 
 const Chevron = () => (
@@ -32,8 +33,6 @@ const MODES = [
 ] as const;
 
 // Dashboard template ids → the editor's template ids.
-const EDITOR_TEMPLATE = { clean: 'clean-light', bold: 'bold-dark', chalk: 'chalkboard' } as const;
-
 const TEMPLATES = [
   {
     id: 'clean',
@@ -204,11 +203,13 @@ export function Dashboard() {
     const params = new URLSearchParams({
       mode: mode === 'notes' ? 'notes' : 'topic',
       length: String(length),
-      template: EDITOR_TEMPLATE[template],
+      template: DASHBOARD_TO_EDITOR_TEMPLATE[template],
     });
     // The text goes through sessionStorage: notes can be too long for a URL.
     try {
-      sessionStorage.setItem('az:handoff-topic', idea.trim());
+      const text = idea.trim();
+      if (text) sessionStorage.setItem('az:handoff-topic', text);
+      else sessionStorage.removeItem('az:handoff-topic');
     } catch {
       // Storage blocked: the editor just opens empty.
     }
