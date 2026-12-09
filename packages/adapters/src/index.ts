@@ -7,3 +7,4 @@ export * from './kokoro';
 export * from './local-storage';
 export * from './music-folder';
 export * from './openrouter';
+export * from './pexels';

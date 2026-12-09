@@ -9,6 +9,14 @@ type Line = RenderInput['captions'][number];
  * One caption line at a time, inside the safe zone. Words appear as they are spoken, each with
  * the template's animation (hook lines slam in), and the spoken word is highlighted.
  */
+/** Distance from the frame's bottom to the caption block's bottom edge. */
+export const CAPTION_BOTTOM = SAFE.bottom + 24;
+/**
+ * The tallest a caption block gets: two lines at the biggest (hook) size of any template, plus
+ * the pill's padding. Things placed above the captions keep clear of this.
+ */
+export const CAPTION_MAX_HEIGHT = Math.ceil(2 * 62 * 1.15 * 1.2 + 36);
+
 export function Captions({ lines, t, hookEnd }: { lines: Line[]; t: Template; hookEnd: number }) {
   const frame = useCurrentFrame();
   const line = lines.find((l) => frame >= l.fromFrame && frame < l.toFrame);
@@ -27,7 +35,7 @@ export function Captions({ lines, t, hookEnd }: { lines: Line[]; t: Template; ho
         position: 'absolute',
         left: SAFE.side,
         right: SAFE.side,
-        bottom: SAFE.bottom + 24,
+        bottom: CAPTION_BOTTOM,
         display: 'flex',
         justifyContent: 'center',
       }}

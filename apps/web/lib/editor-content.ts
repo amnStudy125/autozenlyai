@@ -26,6 +26,12 @@ export const TEMPLATES = [
     desc: 'Bright drawings for lessons and money basics',
     img: '/home/flat-cartoon.webp',
   },
+  {
+    id: 'documentary',
+    name: 'Documentary',
+    desc: 'Real photos on paper for history, places and money stories',
+    img: '/home/documentary.webp',
+  },
 ] as const;
 
 /** "Let AI choose": the script writer picks one of the TEMPLATES from the topic. */

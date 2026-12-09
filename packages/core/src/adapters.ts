@@ -62,12 +62,31 @@ export interface Transcriber {
   ): Promise<Word[]>;
 }
 
-export type ImageResult = { image: Uint8Array; format: 'png' | 'jpg' | 'webp' };
+/** Who took a stock photo, kept with the project (and shown small on the photo). */
+export type PhotoCredit = {
+  source: string;
+  photographer: string;
+  photographerUrl?: string;
+  /** The photo's page on the stock site. */
+  url: string;
+};
+
+export type ImageResult = {
+  image: Uint8Array;
+  format: 'png' | 'jpg' | 'webp';
+  /** Set by stock-photo sources. */
+  credit?: PhotoCredit;
+};
 
 /** Makes one background picture for a scene (an image model, or later a stock-photo search). */
 export interface ImageGen {
   /** Identifies the source and model, so switching providers makes new images. */
   readonly modelId: string;
+  /**
+   * "stock": a photo search, given short keywords instead of a full picture description.
+   * Unset: an image model.
+   */
+  readonly kind?: 'stock';
   generate(
     prompt: string,
     opts: { aspectRatio: '9:16'; idempotencyKey?: string; signal?: AbortSignal },
@@ -163,6 +182,8 @@ export type Context = {
   stt: Transcriber;
   /** Background pictures; when missing, scenes keep the plain template background. */
   images?: ImageGen;
+  /** Stock photos (Pexels), for styles that show real photos (Documentary). */
+  stock?: ImageGen;
   /** Background tracks by mood; when missing, the built-in tracks play. */
   music?: MusicLibrary;
   storage: Storage;

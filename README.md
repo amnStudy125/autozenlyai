@@ -106,7 +106,7 @@ A track shorter than the video repeats with a short crossfade.
 
 ### Test set
 
-`test/topics.json` holds 31 topics across all lengths, templates and moods. `pnpm test:pipeline`
+`test/topics.json` holds 32 topics across all lengths, templates and moods. `pnpm test:pipeline`
 plans each one and runs automated checks (length against the target, a quick hook, a closing
 card, varied layouts, highlights that are actually spoken, picture prompts). Add `--compose` to
 voice and time them too (video length, captions, cue timing), `--only sky-blue gps` or

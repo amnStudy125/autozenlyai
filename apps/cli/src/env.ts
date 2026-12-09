@@ -59,6 +59,8 @@ export type Env = {
   higgsfieldKeySecret?: string;
   higgsfieldModel: string;
   higgsfieldResolution: '1k' | '2k';
+  /** Stock photos for the Documentary style (free key from pexels.com/api). Never printed. */
+  pexelsKey?: string;
   renderConcurrency?: number;
   browserExecutable?: string;
   /** Folder of background tracks, one sub-folder per mood. */
@@ -148,6 +150,7 @@ export function readEnv(offline: boolean): Env {
     higgsfieldKeySecret: hfSecret,
     higgsfieldModel: e.HIGGSFIELD_IMAGE_MODEL?.trim() || 'z-image/turbo',
     higgsfieldResolution: resolution === '2k' ? '2k' : '1k',
+    pexelsKey: e.PEXELS_API_KEY?.trim() || undefined,
     renderConcurrency: e.RENDER_CONCURRENCY ? Number(e.RENDER_CONCURRENCY) : undefined,
     browserExecutable: e.REMOTION_BROWSER_EXECUTABLE || undefined,
     musicDir: resolve(e.AUTOZENLY_MUSIC_DIR?.trim() || join(ROOT, 'music-library')),

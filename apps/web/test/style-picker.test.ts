@@ -33,13 +33,14 @@ const sb = (settings: Record<string, unknown>) =>
   });
 
 describe('style picker', () => {
-  it('offers "Let AI choose" by default plus all four styles', () => {
+  it('offers "Let AI choose" by default plus all five styles', () => {
     expect(DEFAULT_SETTINGS.templateId).toBe(STYLE_AUTO);
     expect(TEMPLATES.map((t) => t.id)).toEqual([
       'clean-light',
       'bold-dark',
       'chalkboard',
       'flat-cartoon',
+      'documentary',
     ]);
     expect(styleName(STYLE_AUTO)).toBe('Let AI choose');
     expect(styleName('flat-cartoon')).toBe('Flat Cartoon');

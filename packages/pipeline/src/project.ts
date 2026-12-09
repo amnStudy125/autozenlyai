@@ -91,6 +91,8 @@ export const FILES = {
   overrides: 'captions.overrides.json',
   renderInput: 'render-input.json',
   state: 'state.json',
+  /** Who took each stock photo (Documentary), written when stock photos are used. */
+  photoCredits: 'photo-credits.json',
 } as const;
 
 /** "scenes.2.visual.items: bullet_list needs 2–5 items" — one line per problem. */

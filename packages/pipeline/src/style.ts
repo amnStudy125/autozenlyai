@@ -10,7 +10,9 @@ const STYLES = TemplateId.options;
 export const STYLE_GUIDE: Record<TemplateId, string> = {
   'flat-cartoon':
     'bright flat illustrations; school lessons for kids and teens, nature and science basics, everyday money habits (saving, budgeting, interest)',
-  chalkboard: 'a teacher at a chalkboard; maths, formulas, grammar, history, exam topics',
+  chalkboard: 'a teacher at a chalkboard; maths, formulas, grammar, science lessons, exam topics',
+  documentary:
+    'real photos on paper, like a documentary; history, news, famous people, places and countries, real-world money stories (companies, crashes, scams)',
   'bold-dark': 'punchy dark style; markets, investing, business, tech, AI, crypto, hard facts',
   'clean-light': 'calm and minimal; health, wellbeing, how-to and anything else',
 };
@@ -19,7 +21,11 @@ export const STYLE_GUIDE: Record<TemplateId, string> = {
 const KEYWORDS: [TemplateId, RegExp][] = [
   [
     'chalkboard',
-    /\b(math|maths|algebra|geometry|equation|formula|theorem|pythagoras|fraction|calculus|grammar|tense|history|war|empire|exam|physics|chemistry|periodic|ganit|itihas)\w*/i,
+    /\b(math|maths|algebra|geometry|equation|formula|theorem|pythagoras|fraction|calculus|grammar|tense|exam|physics|chemistry|periodic|ganit)\w*/i,
+  ],
+  [
+    'documentary',
+    /\b(history|historic|war|empire|king|queen|revolution|ancient|civili[sz]ation|itihas|news|famous|biography|life of|story of|who was|founder|country|countries|city|cities|village|silk road|harappa|mughal|independence|scam|crash|bubble|richest|billionaire|company|companies|bankrupt|recession|great depression)\w*/i,
   ],
   [
     'bold-dark',

@@ -21,6 +21,8 @@ export type RenderInput = {
     audioKey: string;
     /** Background picture, animated behind the scene; absent means the plain template background. */
     imageKey?: string;
+    /** "Photo: name / Pexels" for a stock photo, shown small on it. */
+    imageCredit?: string;
     visual: Visual;
     cues: { itemIndex: number; frame: number }[];
   }[];

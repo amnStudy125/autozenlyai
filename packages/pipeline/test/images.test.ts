@@ -14,7 +14,7 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-function setup(images?: ImageGen, extra: Partial<Settings> = {}) {
+function setup(images?: ImageGen, extra: Partial<Settings> = {}, stock?: ImageGen) {
   const dir = mkdtempSync(join(tmpdir(), 'az-img-'));
   dirs.push(dir);
   writeFileSync(
@@ -41,6 +41,7 @@ function setup(images?: ImageGen, extra: Partial<Settings> = {}) {
     tts: new FakeTTS(),
     stt: new FakeTranscriber(),
     ...(images ? { images } : {}),
+    ...(stock ? { stock } : {}),
     storage,
     renderer,
     repo: { projects: null, jobs: null, assets: null },
@@ -64,7 +65,54 @@ function counting(fail: (prompt: string) => boolean = () => false) {
   return { gen, calls: () => calls };
 }
 
+function stockSource(calls: string[]): ImageGen {
+  const fake = new FakeImageGen();
+  return {
+    modelId: 'test-stock',
+    kind: 'stock',
+    async generate(query) {
+      calls.push(query);
+      const img = await fake.generate(query);
+      return {
+        ...img,
+        credit: { source: 'Pexels', photographer: 'Ana B', url: 'https://example.test/p/1' },
+      };
+    },
+  };
+}
+
 describe('images step', () => {
+  it('Documentary takes stock photos (not AI pictures), searches by keywords and keeps credits', async () => {
+    const ai = counting();
+    const queries: string[] = [];
+    const { dir, ctx, inputs } = setup(ai.gen, { templateId: 'documentary' }, stockSource(queries));
+    await make(ctx, { slug: 'sky' });
+    expect(ai.calls()).toBe(0);
+    expect(queries.length).toBe(6);
+    // Short keywords, not the long AI prompt with its style text.
+    for (const q of queries) {
+      expect(q.split(' ').length).toBeLessThanOrEqual(4);
+      expect(q).not.toMatch(/9:16|watermark/i);
+    }
+    expect(inputs[0]?.scenes[0]?.imageCredit).toBe('Photo: Ana B / Pexels');
+    const credits = JSON.parse(readFileSync(join(dir, 'photo-credits.json'), 'utf8'));
+    expect(credits).toHaveLength(6);
+    expect(credits[0]).toMatchObject({ sceneId: 's1', photographer: 'Ana B' });
+    // Cached in the project: a second run searches nothing.
+    await make(ctx, { slug: 'sky' });
+    expect(queries.length).toBe(6);
+  });
+
+  it('Documentary without a stock source makes no pictures and says it draws placeholders', async () => {
+    const ai = counting();
+    const { ctx, inputs } = setup(ai.gen, { templateId: 'documentary' });
+    const lines: string[] = [];
+    await make(ctx, { slug: 'sky', onProgress: (_s, m) => lines.push(m) });
+    expect(ai.calls()).toBe(0);
+    expect(inputs[0]?.scenes.every((s) => !s.imageKey)).toBe(true);
+    expect(lines.some((l) => l.includes('placeholder cards'))).toBe(true);
+  });
+
   it('makes no pictures for Flat Cartoon, which draws its own backgrounds', async () => {
     const { gen, calls } = counting();
     const { ctx, inputs } = setup(gen, { templateId: 'flat-cartoon' });

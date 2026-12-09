@@ -10,6 +10,7 @@ export const ENABLED_TEMPLATES = [
   'bold-dark',
   'chalkboard',
   'flat-cartoon',
+  'documentary',
 ] as const;
 
 export const ENABLED_VISUALS = [

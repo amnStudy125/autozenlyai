@@ -16,9 +16,9 @@ const file = join(__dirname, '..', '..', '..', 'test', 'topics.json');
 const set = TestTopics.parse(JSON.parse(readFileSync(file, 'utf8')));
 
 describe('test/topics.json', () => {
-  it('has 31 topics with unique ids, 10 of them on the scorecard', () => {
-    expect(set.topics).toHaveLength(31);
-    expect(new Set(set.topics.map((t) => t.id)).size).toBe(31);
+  it('has 32 topics with unique ids, 10 of them on the scorecard', () => {
+    expect(set.topics).toHaveLength(32);
+    expect(new Set(set.topics.map((t) => t.id)).size).toBe(32);
     expect(set.topics.filter((t) => t.scorecard)).toHaveLength(10);
   });
 

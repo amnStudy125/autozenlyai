@@ -33,6 +33,10 @@ describe('style choice ("Let AI choose")', () => {
     expect(styleFromText('The Pythagoras theorem explained')).toBe('chalkboard');
     expect(styleFromText('What is an index fund?')).toBe('bold-dark');
     expect(styleFromText('Why we yawn')).toBe('clean-light');
+    expect(styleFromText('The history of the Mughal empire')).toBe('documentary');
+    expect(styleFromText('How the Silk Road connected China and Rome')).toBe('documentary');
+    expect(styleFromText('The story of the 2008 crash')).toBe('documentary');
+    expect(styleFromText('Who was Ada Lovelace?')).toBe('documentary');
   });
 
   it("uses the planner's pick only when it names a built style", () => {
@@ -73,6 +77,22 @@ describe('style choice ("Let AI choose")', () => {
     );
     expect(sb.settings.templateId).toBe('bold-dark');
     expect(sb.settings.styleAuto).toBeUndefined();
+  });
+});
+
+describe('stock keywords', () => {
+  it('turns a picture description into a few search words', async () => {
+    const { stockQuery } = await import('../src/steps/images');
+    const q = stockQuery({
+      id: 's1',
+      role: 'body',
+      narration: 'x',
+      visual: { type: 'big_statement', text: ['x'] },
+      emphasis: [],
+      estDurationSec: 3,
+      imagePrompt: 'A wide shot of a camel caravan crossing desert dunes at sunset',
+    } as never);
+    expect(q).toBe('camel caravan crossing desert');
   });
 });
 

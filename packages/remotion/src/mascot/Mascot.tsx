@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import { useCurrentFrame } from 'remotion';
+import { CAPTION_BOTTOM, CAPTION_MAX_HEIGHT } from '../Captions';
 import { INK } from '../cartoon/art';
 import { blinking, type Mood, mouthOpen } from './mood';
 
@@ -279,6 +280,16 @@ const DRAW: Record<Mood, (o: DrawOpts) => ReactElement> = {
 export function drawMascot(mood: Mood, f: number, open: number, blink: boolean): ReactElement {
   return DRAW[mood]({ f, open, blink });
 }
+
+/**
+ * Where Zeni stands in styles without a big illustration: bottom-left (Instagram Reels and
+ * Shorts put their like and share buttons on the right), with a clear gap above even a
+ * two-line caption.
+ */
+export const MASCOT_CORNER = {
+  left: 40,
+  bottom: CAPTION_BOTTOM + CAPTION_MAX_HEIGHT + 40,
+} as const;
 
 const backOut = (p: number) => {
   const t = Math.min(1, Math.max(0, p)) - 1;

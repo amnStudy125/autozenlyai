@@ -14,6 +14,7 @@ import {
   KokoroTTS,
   LocalStorage,
   OpenRouterLLM,
+  PexelsStock,
 } from '@autozenly/adapters';
 import type { Context, ImageGen, TTS } from '@autozenly/core';
 import { LocalRenderer } from '@autozenly/remotion';
@@ -73,6 +74,8 @@ export function buildContext(env: Env, projectDir: string, log: pino.Logger): Co
         ? new DeepgramTranscriber({ apiKey: env.deepgramKey })
         : new EstimateTranscriber(),
     images: imageSource(env),
+    // Offline runs make no API calls, so Documentary draws placeholder cards instead.
+    ...(!env.offline && env.pexelsKey ? { stock: new PexelsStock({ apiKey: env.pexelsKey }) } : {}),
     music: new FolderMusicLibrary(env.musicDir),
     storage: new LocalStorage(projectDir),
     renderer: new LocalRenderer({

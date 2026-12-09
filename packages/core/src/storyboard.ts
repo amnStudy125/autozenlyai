@@ -179,7 +179,13 @@ export const Language = z.enum(['en', 'hi', 'hinglish']);
 export type Language = z.infer<typeof Language>;
 
 /** The video styles (templates) the renderer draws. */
-export const TemplateId = z.enum(['clean-light', 'bold-dark', 'chalkboard', 'flat-cartoon']);
+export const TemplateId = z.enum([
+  'clean-light',
+  'bold-dark',
+  'chalkboard',
+  'flat-cartoon',
+  'documentary',
+]);
 export type TemplateId = z.infer<typeof TemplateId>;
 
 /** Styles that draw their own backgrounds, so no background pictures are made or paid for. */
@@ -187,6 +193,18 @@ export const DRAWN_BACKGROUND_TEMPLATES: readonly TemplateId[] = ['flat-cartoon'
 
 export function usesPictures(templateId: TemplateId): boolean {
   return !DRAWN_BACKGROUND_TEMPLATES.includes(templateId);
+}
+
+/**
+ * Styles that show real stock photos (Documentary). They take pictures from the stock-photo
+ * source only; AI pictures stay off for them, and with no stock source they draw placeholders.
+ */
+export const STOCK_PHOTO_TEMPLATES: readonly TemplateId[] = ['documentary'];
+
+/** Where a style's scene pictures come from. */
+export function pictureSource(templateId: TemplateId): 'none' | 'stock' | 'ai' {
+  if (!usesPictures(templateId)) return 'none';
+  return STOCK_PHOTO_TEMPLATES.includes(templateId) ? 'stock' : 'ai';
 }
 
 /** Styles that show Zeni the mascot unless it is turned off. */

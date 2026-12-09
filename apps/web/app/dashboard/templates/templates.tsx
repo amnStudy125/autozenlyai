@@ -55,6 +55,16 @@ const TEMPLATE_DETAILS: {
     alt: 'Flat Cartoon template preview',
     swatches: ['#FFF6E5', '#1E2A3A', '#C2410C', '#FFC53D'],
   },
+  {
+    id: 'documentary',
+    name: 'Documentary',
+    desc: 'Real photos on paper for history, places and money stories',
+    bestFor: 'History, news, famous people, places, real-world money stories',
+    font: 'Serif + typewriter',
+    img: '/home/documentary.webp',
+    alt: 'Documentary template preview',
+    swatches: ['#F2EBDD', '#221E1A', '#B23A2E', '#F2C14E'],
+  },
 ];
 
 export function TemplatesScreen() {

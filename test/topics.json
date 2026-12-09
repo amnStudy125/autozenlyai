@@ -166,6 +166,11 @@
       "id": "piggy-bank",
       "topic": "Why saving a little pocket money every week adds up",
       "settings": { "lengthSec": 30, "templateId": "flat-cartoon", "musicMood": "upbeat" }
+    },
+    {
+      "id": "silk-road",
+      "topic": "How the Silk Road connected China, India and Rome",
+      "settings": { "lengthSec": 60, "templateId": "documentary", "musicMood": "calm" }
     }
   ]
 }

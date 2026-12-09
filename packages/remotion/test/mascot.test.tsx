@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { drawMascot } from '../src/mascot/Mascot';
+import { CAPTION_BOTTOM, CAPTION_MAX_HEIGHT } from '../src/Captions';
+import { drawMascot, MASCOT_CORNER } from '../src/mascot/Mascot';
 import { blinking, MASCOT_SCENE_TYPES, MOODS, mouthOpen, pickMood } from '../src/mascot/mood';
 
 const scene = (type: string, text: string[] = []) => ({ visual: { type, text } as never });
@@ -61,5 +62,13 @@ describe('mascot (Zeni)', () => {
     const first = (seed: number) =>
       Array.from({ length: 300 }, (_, f) => f).find((f) => blinking(f, seed));
     expect(first(0)).not.toBe(first(1));
+  });
+
+  it('stands bottom-left in corner mode, clear of the Reels buttons and of two-line captions', () => {
+    expect(MASCOT_CORNER.left).toBeLessThan(100);
+    expect('right' in MASCOT_CORNER).toBe(false);
+    // At least 40 px above the top of the tallest caption block.
+    expect(MASCOT_CORNER.bottom).toBeGreaterThanOrEqual(CAPTION_BOTTOM + CAPTION_MAX_HEIGHT + 40);
+    expect(CAPTION_MAX_HEIGHT).toBeGreaterThanOrEqual(2 * 60 * 1.2);
   });
 });

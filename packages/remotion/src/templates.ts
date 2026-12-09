@@ -34,6 +34,11 @@ export type Template = {
    * big illustration.
    */
   cartoon?: boolean;
+  /**
+   * Documentary: scenes sit on paper with film grain; statement scenes show the scene photo as a
+   * cut-out card (or a map for place names) with hand-drawn marks.
+   */
+  documentary?: boolean;
   /** Laid over a background picture so the template's text stays readable on it. */
   imageScrim: string;
   caption: {
@@ -62,8 +67,46 @@ const SANS = `'Inter', ${DEVANAGARI}, 'Helvetica Neue', Arial, sans-serif`;
 const GROTESK = `'Space Grotesk', 'Inter', ${DEVANAGARI}, 'Helvetica Neue', Arial, sans-serif`;
 const CHALK = `'Caveat', 'Kalam', ${DEVANAGARI}, 'Comic Sans MS', cursive`;
 const HAND = `'Kalam', ${DEVANAGARI}, 'Comic Sans MS', cursive`;
+/** System serif (Georgia on Mac, DejaVu Serif on the Linux worker): nothing to bundle. */
+const SERIF = `Georgia, 'DejaVu Serif', ${DEVANAGARI}, 'Times New Roman', serif`;
+export const TYPEWRITER = `'Courier New', 'DejaVu Sans Mono', ${DEVANAGARI}, monospace`;
 
 export const TEMPLATES: Record<string, Template> = {
+  documentary: {
+    id: 'documentary',
+    bg: '#F2EBDD',
+    surface: '#F2EBDD',
+    fg: '#221E1A',
+    muted: '#6B6157',
+    accent: '#B23A2E',
+    onAccent: '#FFFFFF',
+    onMuted: '#FFFFFF',
+    card: '#FBF7EE',
+    cardBorder: '#D9CDB8',
+    borderStyle: 'solid',
+    fontDisplay: SERIF,
+    fontBody: SANS,
+    fontNumeric: SERIF,
+    numericScale: 1,
+    displayWeight: 700,
+    displayCharWidth: 0.55,
+    radius: 6,
+    documentary: true,
+    // Photos behind list and chart scenes sit under warm paper, so the text stays readable.
+    imageScrim:
+      'linear-gradient(180deg, rgba(242,235,221,0.55) 0%, rgba(242,235,221,0.88) 26%, rgba(242,235,221,0.92) 50%, rgba(242,235,221,0.88) 72%, rgba(242,235,221,0.6) 100%)',
+    caption: {
+      bg: '#221E1A',
+      fg: '#FBF7EE',
+      highlight: '#F2C14E',
+      uppercase: false,
+      size: 58,
+      shadow: '0 8px 24px rgba(34,30,26,0.25)',
+      // A dark pill: plain words on light paper need a backing to stay readable.
+      style: 'pop',
+      onHighlight: '#221E1A',
+    },
+  },
   'flat-cartoon': {
     id: 'flat-cartoon',
     bg: '#FFF6E5',

@@ -1,6 +1,8 @@
 import {
   type Context,
   contentHash,
+  type PhotoCredit,
+  pictureSource,
   type RenderInput,
   type SceneTiming,
   StepError,
@@ -28,7 +30,7 @@ import {
   Storyboard,
 } from './project';
 import { ENABLED_TEMPLATES, ENABLED_VISUALS, PLAN_PROMPT_VERSION } from './prompts';
-import { imageHash, imageScene, providedPicture } from './steps/images';
+import { imageHash, imageScene, photoCreditLine, providedPicture } from './steps/images';
 import { plan } from './steps/plan';
 import { timeScene } from './steps/timing';
 import { type VoiceMeta, voiceMetaKey, voiceScene, voiceText } from './steps/voice';
@@ -307,6 +309,8 @@ async function makeSteps(
   // 4. Images: a background picture per scene, from the project's pictures/ folder first, then
   // the image source. A scene whose picture fails keeps the plain template background, so a
   // provider problem never stops the video.
+  // Credit lines for stock photos, by scene id (shown on the photo, kept in photo-credits.json).
+  const credits = new Map<string, string>();
   const images = await run('images', async () => {
     const map = new Map<string, string>();
     // Styles that draw their own backgrounds (Flat Cartoon) never make or pay for pictures,
@@ -315,7 +319,11 @@ async function makeSteps(
       progress('images', 'skipped: this style draws its own backgrounds, so no pictures are made');
       return { value: map, outputs: [] };
     }
-    const gen = ctx.images;
+    // Documentary takes stock photos only (no AI pictures); without a stock source it draws
+    // placeholder cards. Other styles use the AI image source.
+    const pictureFrom = pictureSource(storyboard.settings.templateId);
+    const gen = pictureFrom === 'stock' ? ctx.stock : ctx.images;
+    const creditList: (PhotoCredit & { sceneId: string })[] = [];
     let fromFolder = 0;
     let made = 0;
     const failed: string[] = [];
@@ -338,6 +346,10 @@ async function makeSteps(
       try {
         const { meta, skipped } = await imageScene(ctx, gen, scene, force.has('images'));
         map.set(scene.id, meta.imageKey);
+        if (meta.credit) {
+          credits.set(scene.id, photoCreditLine(meta.credit));
+          creditList.push({ sceneId: scene.id, ...meta.credit });
+        }
         if (!skipped) {
           made++;
           state.usage.images += 1;
@@ -368,6 +380,13 @@ async function makeSteps(
         `no picture for ${failed.join(', ')}; those scenes use the plain background and will be retried next run (details in the log)`,
       );
     }
+    if (creditList.length) {
+      creditList.sort((x, y) => x.sceneId.localeCompare(y.sceneId));
+      await writeJson(ctx, FILES.photoCredits, creditList);
+    }
+    if (pictureFrom === 'stock' && !gen && map.size < storyboard.scenes.length) {
+      progress('images', 'no stock-photo source (add PEXELS_API_KEY), drawing placeholder cards');
+    }
     for (const w of warnings) progress('images', `warning: ${w}`);
     return { value: map, outputs: [...map.values()], warnings };
   });
@@ -376,7 +395,7 @@ async function makeSteps(
   // 5. Compose (and pick the background music)
   const { renderInput, composeHash } = await run('compose', async () => {
     const warnings: string[] = [];
-    const silent = compose(storyboard, timings, { images });
+    const silent = compose(storyboard, timings, { images, credits });
     const music = await chooseMusic(
       ctx,
       opts.slug,
@@ -388,7 +407,7 @@ async function makeSteps(
       warnings.push(...music.warnings);
     } else progress('compose', 'music: off');
     const ri = music
-      ? compose(storyboard, timings, { images, music: { trackKey: music.trackKey } })
+      ? compose(storyboard, timings, { images, credits, music: { trackKey: music.trackKey } })
       : silent;
     const hash = contentHash(ri);
     await writeJson(ctx, FILES.renderInput, ri);

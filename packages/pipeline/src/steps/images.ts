@@ -3,6 +3,7 @@ import {
   type Context,
   contentHash,
   type ImageGen,
+  type PhotoCredit,
   type Scene,
   StepError,
 } from '@autozenly/core';
@@ -20,7 +21,32 @@ const STYLE =
 
 const MIME = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' } as const;
 
-export type ImageMeta = { imageKey: string; hash: string; prompt: string };
+export type ImageMeta = { imageKey: string; hash: string; prompt: string; credit?: PhotoCredit };
+
+const STOP = new Set(
+  'a an the of and or in on at to for with from by over under into onto as is are be being this that these those its their his her your our my one two some very soft bright warm calm wide close up shot view photo photograph picture image scene showing shows background vertical light lit natural clear simple people person'.split(
+    ' ',
+  ),
+);
+
+/**
+ * Short keywords for a stock-photo search, from the scene's picture description (else its
+ * on-screen text, else its narration): the first few meaningful words.
+ */
+export function stockQuery(scene: Scene): string {
+  const source = scene.imagePrompt ?? [...(scene.visual.text ?? [])].join(' ') ?? scene.narration;
+  const words = (source || scene.narration)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !STOP.has(w));
+  return [...new Set(words)].slice(0, 4).join(' ') || 'nature';
+}
+
+/** "Photo: Jane Doe / Pexels". */
+export function photoCreditLine(c: PhotoCredit): string {
+  return `Photo: ${c.photographer} / ${c.source}`;
+}
 
 /** The full prompt sent to the provider: the scene's picture description plus the shared style. */
 export function imagePrompt(scene: Scene): string {
@@ -28,9 +54,14 @@ export function imagePrompt(scene: Scene): string {
   return `${subject.trim()}\n\n${STYLE}`;
 }
 
+/** What the source is asked for: keywords for a stock search, a full description for a model. */
+function request(scene: Scene, gen: ImageGen): string {
+  return gen.kind === 'stock' ? stockQuery(scene) : imagePrompt(scene);
+}
+
 export function imageHash(scene: Scene, gen: ImageGen): string {
   return contentHash({
-    prompt: imagePrompt(scene),
+    prompt: request(scene, gen),
     model: gen.modelId,
     aspect: '9:16',
     v: IMAGE_PROMPT_VERSION,
@@ -57,7 +88,7 @@ export async function imageScene(
     }
   }
 
-  const prompt = imagePrompt(scene);
+  const prompt = request(scene, gen);
   // The same key on a retry stops the provider from charging twice for one picture.
   const idempotencyKey = fresh ? `${hash}-${ctx.clock.now().getTime()}` : hash;
   const result = await withRetry(
@@ -84,7 +115,12 @@ export async function imageScene(
   const format = check.format;
   const imageKey = `images/${scene.id}-${hash}.${format}`;
   await ctx.storage.put(imageKey, result.image, MIME[format]);
-  const meta: ImageMeta = { imageKey, hash, prompt };
+  const meta: ImageMeta = {
+    imageKey,
+    hash,
+    prompt,
+    ...(result.credit ? { credit: result.credit } : {}),
+  };
   await ctx.storage.put(
     metaKey,
     new TextEncoder().encode(JSON.stringify(meta)),

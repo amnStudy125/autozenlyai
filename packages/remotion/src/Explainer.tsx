@@ -18,9 +18,10 @@ import { Captions } from './Captions';
 import type { ArtName } from './cartoon/art';
 import { CARTOON_STATEMENT_TYPES, CartoonBackground, CartoonStatement } from './cartoon/Cartoon';
 import { pickArts } from './cartoon/pick';
+import { DOC_STATEMENT_TYPES, DocPaper, DocStatement } from './documentary/Doc';
 import { loadFonts } from './fonts';
 import { captionTickFrames, TICK_VOLUME } from './kinetic';
-import { Mascot } from './mascot/Mascot';
+import { MASCOT_CORNER, Mascot } from './mascot/Mascot';
 import { MASCOT_SCENE_TYPES, pickMood } from './mascot/mood';
 import { drift, exitOpacity, kenBurns } from './motion';
 import { BarChart } from './scenes/BarChart';
@@ -36,7 +37,7 @@ import { Quote } from './scenes/Quote';
 import { Timeline } from './scenes/Timeline';
 import { TitleCard } from './scenes/TitleCard';
 import type { SceneData, SceneProps } from './scenes/types';
-import { getTemplate, SAFE, type Template } from './templates';
+import { getTemplate, type Template } from './templates';
 import {
   enterStyle,
   exitStyle,
@@ -102,16 +103,22 @@ function SceneView({
   fadeOut,
   art,
   mascot,
+  photo,
+  index,
 }: {
   scene: SceneData;
   t: Template;
   fadeOut: boolean;
   art: ArtName | null;
+  /** Documentary: the scene photo's URL for its photo card. */
+  photo: string | undefined;
+  index: number;
   /** Zeni for this scene, or null when it doesn't appear. */
   mascot: ReactElement | null;
 }) {
   const frame = useCurrentFrame();
   const cartoon = t.cartoon && CARTOON_STATEMENT_TYPES.has(scene.visual.type);
+  const doc = t.documentary && DOC_STATEMENT_TYPES.has(scene.visual.type);
   const Component = COMPONENTS[scene.visual.type] ?? BigStatement;
   return (
     <AbsoluteFill
@@ -122,12 +129,20 @@ function SceneView({
     >
       {cartoon ? (
         <CartoonStatement scene={scene} t={t} art={art} side={mascot} />
+      ) : doc ? (
+        <DocStatement
+          scene={scene}
+          t={t}
+          variant={index}
+          {...(photo ? { photo } : {})}
+          {...(scene.imageCredit ? { credit: scene.imageCredit } : {})}
+        />
       ) : (
         <Component scene={scene} t={t} />
       )}
-      {/* Other styles: Zeni stands in the bottom-right corner, just above the captions. */}
+      {/* Other styles: Zeni stands in the bottom-left corner, clear of the captions. */}
       {mascot && !cartoon ? (
-        <div style={{ position: 'absolute', right: 40, bottom: SAFE.bottom + 130 }}>{mascot}</div>
+        <div style={{ position: 'absolute', ...MASCOT_CORNER }}>{mascot}</div>
       ) : null}
     </AbsoluteFill>
   );
@@ -258,6 +273,20 @@ export function Explainer(props: ExplainerProps) {
             <TransitionLayer into={into} out={out} durationFrames={scene.durationFrames} t={t}>
               {t.cartoon ? (
                 <CartoonBackground index={index} durationFrames={scene.durationFrames} />
+              ) : t.documentary ? (
+                <>
+                  <DocPaper index={index} />
+                  {/* Statement scenes show their photo as a card; the rest behind paper. */}
+                  {withAssets && scene.imageKey && !DOC_STATEMENT_TYPES.has(scene.visual.type) ? (
+                    <Background
+                      src={staticFile(`${props.assetBase}/${scene.imageKey}`)}
+                      scene={scene}
+                      index={index}
+                      t={t}
+                      fadeOut={!out}
+                    />
+                  ) : null}
+                </>
               ) : withAssets && scene.imageKey ? (
                 <Background
                   src={staticFile(`${props.assetBase}/${scene.imageKey}`)}
@@ -273,6 +302,12 @@ export function Explainer(props: ExplainerProps) {
                 fadeOut={!out}
                 art={arts[index] ?? null}
                 mascot={mascotFor(scene, index)}
+                index={index}
+                photo={
+                  withAssets && scene.imageKey
+                    ? staticFile(`${props.assetBase}/${scene.imageKey}`)
+                    : undefined
+                }
               />
             </TransitionLayer>
             {withAssets && scene.audioKey ? (

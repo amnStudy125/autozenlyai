@@ -59,6 +59,8 @@ export function compose(
     /** The chosen background track; levels, fades and ducking are filled in here. */
     music?: { trackKey: string };
     images?: Map<string, string>;
+    /** Credit lines for stock photos, by scene id. */
+    credits?: Map<string, string>;
   } = {},
 ): RenderInput {
   const scenes: RenderInput['scenes'] = [];
@@ -98,6 +100,9 @@ export function compose(
       durationFrames,
       audioKey: timing.audioKey,
       ...(opts.images?.get(scene.id) ? { imageKey: opts.images.get(scene.id) } : {}),
+      ...(opts.images?.get(scene.id) && opts.credits?.get(scene.id)
+        ? { imageCredit: opts.credits.get(scene.id) }
+        : {}),
       visual: scene.visual,
       cues,
     });

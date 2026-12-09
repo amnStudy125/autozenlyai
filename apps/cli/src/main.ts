@@ -48,6 +48,7 @@ function withSettings(cmd: Command): Command {
         'bold-dark',
         'chalkboard',
         'flat-cartoon',
+        'documentary',
         'auto',
       ]),
     )
@@ -219,6 +220,11 @@ async function runPipeline(
           : 'pictures: from pictures/ folders only (add Higgsfield keys in .env for generated ones)',
       );
       if (env.imageKeyWarning) console.log(`warning: ${env.imageKeyWarning}`);
+      console.log(
+        env.pexelsKey
+          ? 'stock photos (Documentary): pexels'
+          : 'stock photos (Documentary): off, drawing placeholder cards (add PEXELS_API_KEY in .env)',
+      );
     }
   }
   try {
