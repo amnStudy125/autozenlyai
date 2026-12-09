@@ -16,3 +16,4 @@ export * from './steps/plan';
 export * from './steps/revise';
 export * from './steps/timing';
 export * from './steps/voice';
+export * from './style';

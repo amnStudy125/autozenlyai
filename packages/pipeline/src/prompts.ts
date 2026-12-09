@@ -1,4 +1,5 @@
 import type { Prompt, Settings, Storyboard, VisualType } from '@autozenly/core';
+import { styleRules } from './style';
 
 /** Bump when the prompt changes, so cached storyboards are regenerated. */
 export const PLAN_PROMPT_VERSION = 'plan-v4';
@@ -165,6 +166,7 @@ export function planPrompt(input: PlanInput, settings: Settings): Prompt {
     '- Facts must be accurate. In notes mode, keep the facts from the notes and never contradict them.',
     '- On-screen text: at most 2 lines of 8 words. Narration: 3–60 words per scene; the hook narration is at most 3 seconds.',
     ...languageRules(settings.language),
+    ...(settings.styleAuto ? styleRules() : []),
     "- imagePrompt: one sentence describing a real-world photo or scene that shows what the narration is about (for the background picture). Concrete and visual: name the subject, setting and light. Never ask for text, words, numbers, diagrams or logos in the picture. Avoid real people's names and brands.",
     '- visual.description: one plain sentence (under 200 characters) saying what the viewer sees on screen in this scene, e.g. "Two columns: myths on the left, facts on the right". Always include it. If none of the types below fits well, pick the closest one and describe what you had in mind.',
     '- Vary the visual types: pick the one that best fits what each scene says, and avoid using the same type in two scenes in a row.',

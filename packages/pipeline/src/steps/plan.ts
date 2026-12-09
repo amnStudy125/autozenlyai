@@ -10,6 +10,7 @@ import {
 import { z } from 'zod';
 import { type PlanInput, planPrompt, repairPrompt, resizePrompt } from '../prompts';
 import { withRetry, withTimeout } from '../retry';
+import { resolveStyle } from '../style';
 import { mapVisual, RawVisual } from '../visual-map';
 
 /**
@@ -21,6 +22,8 @@ const Draft = z.object({
   status: z.literal('ok'),
   title: z.string().max(100),
   scenes: z.array(RawScene).min(5).max(12),
+  /** Only asked for with "Let AI choose"; checked against the built styles afterwards. */
+  style: z.string().optional(),
 });
 type Draft = z.infer<typeof Draft>;
 
@@ -126,13 +129,23 @@ export async function plan(
     }
   }
 
-  const result = Storyboard.safeParse(toStoryboard(draft, settings));
+  // "Let AI choose": the planner's style if it named a built one, else a keyword pick (free).
+  const final: Settings = settings.styleAuto
+    ? {
+        ...settings,
+        templateId: resolveStyle(
+          draft.style ?? out.style,
+          `${input.mode === 'topic' ? input.topic : input.notes} ${draft.title}`,
+        ),
+      }
+    : settings;
+  const result = Storyboard.safeParse(toStoryboard(draft, final));
   if (!result.success) throw new StepError('PLAN_INVALID', formatZodIssues(result.error), false);
   return result.data;
 }
 
 function toStoryboard(draft: MappedDraft, settings: Settings) {
-  const { status: _status, ...rest } = draft;
+  const { status: _status, style: _style, ...rest } = draft;
   return { ...rest, settings, captionOverrides: [] };
 }
 

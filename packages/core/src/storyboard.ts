@@ -178,11 +178,27 @@ export type Scene = z.infer<typeof Scene>;
 export const Language = z.enum(['en', 'hi', 'hinglish']);
 export type Language = z.infer<typeof Language>;
 
+/** The video styles (templates) the renderer draws. */
+export const TemplateId = z.enum(['clean-light', 'bold-dark', 'chalkboard', 'flat-cartoon']);
+export type TemplateId = z.infer<typeof TemplateId>;
+
+/** Styles that draw their own backgrounds, so no background pictures are made or paid for. */
+export const DRAWN_BACKGROUND_TEMPLATES: readonly TemplateId[] = ['flat-cartoon'];
+
+export function usesPictures(templateId: TemplateId): boolean {
+  return !DRAWN_BACKGROUND_TEMPLATES.includes(templateId);
+}
+
 export const Settings = z.object({
   lengthSec: z.union([z.literal(30), z.literal(60), z.literal(90)]),
   tone: z.enum(['simple', 'professional', 'fun']),
   level: z.enum(['beginner', 'intermediate']),
-  templateId: z.enum(['clean-light', 'bold-dark', 'chalkboard', 'flat-cartoon']),
+  templateId: TemplateId,
+  /**
+   * "Let AI choose": the planner picks templateId from the topic (any templateId given is
+   * only a placeholder). It stays true on the storyboard to show the style was picked for you.
+   */
+  styleAuto: z.boolean().optional(),
   voiceId: z.string().min(1),
   voiceModel: z.string().min(1),
   voiceSpeed: z.number().min(0.8).max(1.2),

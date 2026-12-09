@@ -5,6 +5,7 @@ import {
   type SceneTiming,
   StepError,
   type StepName,
+  usesPictures,
 } from '@autozenly/core';
 import { compose } from './compose';
 import {
@@ -308,6 +309,12 @@ async function makeSteps(
   // provider problem never stops the video.
   const images = await run('images', async () => {
     const map = new Map<string, string>();
+    // Styles that draw their own backgrounds (Flat Cartoon) never make or pay for pictures,
+    // however the run was started (editor, API or CLI).
+    if (!usesPictures(storyboard.settings.templateId)) {
+      progress('images', 'skipped: this style draws its own backgrounds, so no pictures are made');
+      return { value: map, outputs: [] };
+    }
     const gen = ctx.images;
     let fromFolder = 0;
     let made = 0;
