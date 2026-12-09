@@ -167,7 +167,8 @@ export const TEMPLATES: Record<string, Template> = {
       highlight: '#2B66F6',
       uppercase: false,
       size: 60,
-      shadow: '0 8px 30px rgba(0,0,0,0.08)',
+      // A thin dark ring keeps the white pill's edge visible over near-white photos.
+      shadow: '0 0 0 2px rgba(21,23,26,0.18), 0 8px 30px rgba(0,0,0,0.22)',
       style: 'pop',
       onHighlight: '#FFFFFF',
     },

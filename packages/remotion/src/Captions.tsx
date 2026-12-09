@@ -17,6 +17,38 @@ export const CAPTION_BOTTOM = SAFE.bottom + 24;
  */
 export const CAPTION_MAX_HEIGHT = Math.ceil(2 * 62 * 1.15 * 1.2 + 36);
 
+/**
+ * The backing behind a caption chunk, so every word reads over any picture: a pill for the pop
+ * styles, and for the box style a dark rounded band behind the whole chunk (not only behind the
+ * spoken word), plus a dark outline on the letters.
+ */
+export function captionBacking(
+  t: Template,
+  pill: boolean,
+): {
+  background: string;
+  padding: string;
+  borderRadius: number;
+  boxShadow: string;
+  textShadow?: string;
+} {
+  if (pill) {
+    return {
+      background: t.caption.bg,
+      padding: '18px 40px',
+      borderRadius: 999,
+      boxShadow: t.caption.shadow,
+    };
+  }
+  return {
+    background: t.caption.bg,
+    padding: '10px 26px',
+    borderRadius: 28,
+    boxShadow: t.caption.shadow,
+    textShadow: '0 2px 6px rgba(0,0,0,0.6), 0 0 2px rgba(0,0,0,0.9)',
+  };
+}
+
 export function Captions({ lines, t, hookEnd }: { lines: Line[]; t: Template; hookEnd: number }) {
   const frame = useCurrentFrame();
   const line = lines.find((l) => frame >= l.fromFrame && frame < l.toFrame);
@@ -29,6 +61,7 @@ export function Captions({ lines, t, hookEnd }: { lines: Line[]; t: Template; ho
   const base = style === 'slam' ? Math.round(t.caption.size * 1.15) : t.caption.size;
   const size = Math.max(44, Math.min(base, Math.floor(1700 / Math.max(chars, 1))));
   const pill = style !== 'box';
+  const backing = captionBacking(t, pill);
   return (
     <div
       style={{
@@ -42,19 +75,14 @@ export function Captions({ lines, t, hookEnd }: { lines: Line[]; t: Template; ho
     >
       <div
         style={{
-          background: pill ? t.caption.bg : 'transparent',
+          ...backing,
           color: t.caption.fg,
-          borderRadius: 999,
-          padding: pill ? '18px 40px' : '8px 0',
           fontFamily: t.fontBody,
           fontWeight: 800,
           fontSize: size,
           lineHeight: 1.2,
           textTransform: t.caption.uppercase ? 'uppercase' : 'none',
-          boxShadow: pill ? t.caption.shadow : 'none',
           textAlign: 'center',
-          // Without the pill, an outline keeps the words readable over any picture.
-          textShadow: pill ? undefined : '0 4px 18px rgba(0,0,0,0.55), 0 0 3px rgba(0,0,0,0.9)',
         }}
       >
         {keyed.map(({ w, i, key }) => {

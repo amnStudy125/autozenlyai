@@ -45,92 +45,247 @@ export class FakeLLM implements LLM {
       }));
       return parseJSON(JSON.stringify({ status: 'ok', ideas }), schema);
     }
-    const scenes = [
-      {
-        id: 's1',
-        role: 'hook',
-        narration: `Ever wondered about ${topic.replace(/[?.!\s]+$/, '')}? Here is the short version.`,
-        visual: { type: 'title_card', description: 'The topic as a large title', text: [short] },
-        emphasis: ['short'],
-        estDurationSec: 4,
-      },
-      {
-        id: 's2',
-        role: 'body',
-        narration: 'This is an offline sample storyboard, made without calling Gemini.',
-        visual: { type: 'big_statement', text: ['Offline sample', 'storyboard'] },
-        emphasis: ['offline'],
-        estDurationSec: 5,
-      },
-      {
-        id: 's3',
-        role: 'body',
-        narration:
-          'Every video follows the same steps: first a plan, then a voice, then timing, and finally a render.',
-        visual: {
-          type: 'bullet_list',
-          items: [
-            { label: 'Plan the story', cue: 'plan' },
-            { label: 'Record the voice', cue: 'voice' },
-            { label: 'Sync the timing', cue: 'timing' },
-            { label: 'Render the video', cue: 'render' },
-          ],
-        },
-        emphasis: ['steps'],
-        estDurationSec: 8,
-      },
-      {
-        id: 's4',
-        role: 'body',
-        narration: 'Captions follow each spoken word, so viewers can watch with the sound off.',
-        // A free-text type plus a description, as real planners sometimes return; the plan step
-        // maps it onto the comparison component and keeps the description.
-        visual: {
-          type: 'split screen',
-          description: 'Two columns side by side: sound on versus sound off',
-          text: ['Sound on', 'Sound off'],
-          left: [{ label: 'Hear every word', cue: 'spoken' }],
-          right: [{ label: 'Read the captions', cue: 'captions' }],
-        },
-        emphasis: ['captions'],
-        estDurationSec: 6,
-      },
-      {
-        id: 's5',
-        role: 'body',
-        narration: 'Real keys for Gemini, ElevenLabs and Deepgram replace these stand-ins.',
-        visual: {
-          type: 'bullet_list',
-          items: [
-            { label: 'Gemini writes the script', cue: 'Gemini' },
-            { label: 'ElevenLabs speaks it', cue: 'ElevenLabs' },
-            { label: 'Deepgram times it', cue: 'Deepgram' },
-          ],
-        },
-        emphasis: [],
-        estDurationSec: 6,
-      },
-      {
-        id: 's6',
-        role: 'closing',
-        narration: 'That is the whole engine, from one idea to one video. Follow for more.',
-        visual: { type: 'closing_cta', text: ['One idea.', 'One video.'] },
-        emphasis: ['one'],
-        estDurationSec: 5,
-      },
-    ];
+    const language = sampleLanguage(prompt.system);
+    const scenes =
+      language === 'en' ? englishSample(topic, short) : localSample(language, topic, short);
     const lengthSec = Number(prompt.system.match(/target (\d+) seconds/)?.[1] ?? 30);
     const total = scenes.reduce((s, x) => s + x.estDurationSec, 0);
     // Keep the estimate inside ±15% of the target so the resize pass is not triggered.
     for (const s of scenes) s.estDurationSec = +((s.estDurationSec * lengthSec) / total).toFixed(1);
-    // Hinglish storyboards need a voiceText per scene; the stand-in reuses the narration.
-    const hinglish = prompt.system.includes('voiceText (required in every scene)');
-    const out = hinglish ? scenes.map((s) => ({ ...s, voiceText: s.narration })) : scenes;
+    // Hinglish storyboards need a voiceText per scene: the Hinglish sample carries its own in
+    // Devanagari; any other sample reuses the narration.
+    const needsVoice = prompt.system.includes('voiceText (required in every scene)');
+    const out = needsVoice
+      ? scenes.map(({ voiceText, ...s }) => ({ ...s, voiceText: voiceText ?? s.narration }))
+      : scenes.map(({ voiceText: _v, ...s }) => s);
     return parseJSON(
       JSON.stringify({ status: 'ok', title: topic.slice(0, 100), scenes: out }),
       schema,
     );
   }
+}
+
+type SampleScene = {
+  id: string;
+  role: string;
+  narration: string;
+  /** Hinglish only: the same line in Devanagari, for the voice. */
+  voiceText?: string;
+  visual: Record<string, unknown>;
+  emphasis: string[];
+  estDurationSec: number;
+};
+
+/** The video language named in the planner's rules ("- Language: Hindi." / "Hinglish."). */
+export function sampleLanguage(system: string): 'en' | 'hi' | 'hinglish' {
+  if (system.includes('- Language: Hindi.')) return 'hi';
+  if (system.includes('- Language: Hinglish.')) return 'hinglish';
+  return 'en';
+}
+
+function englishSample(topic: string, short: string): SampleScene[] {
+  const scenes: SampleScene[] = [
+    {
+      id: 's1',
+      role: 'hook',
+      narration: `Ever wondered about ${topic.replace(/[?.!\s]+$/, '')}? Here is the short version.`,
+      visual: { type: 'title_card', description: 'The topic as a large title', text: [short] },
+      emphasis: ['short'],
+      estDurationSec: 4,
+    },
+    {
+      id: 's2',
+      role: 'body',
+      narration: 'This is an offline sample storyboard, made without calling Gemini.',
+      visual: { type: 'big_statement', text: ['Offline sample', 'storyboard'] },
+      emphasis: ['offline'],
+      estDurationSec: 5,
+    },
+    {
+      id: 's3',
+      role: 'body',
+      narration:
+        'Every video follows the same steps: first a plan, then a voice, then timing, and finally a render.',
+      visual: {
+        type: 'bullet_list',
+        items: [
+          { label: 'Plan the story', cue: 'plan' },
+          { label: 'Record the voice', cue: 'voice' },
+          { label: 'Sync the timing', cue: 'timing' },
+          { label: 'Render the video', cue: 'render' },
+        ],
+      },
+      emphasis: ['steps'],
+      estDurationSec: 8,
+    },
+    {
+      id: 's4',
+      role: 'body',
+      narration: 'Captions follow each spoken word, so viewers can watch with the sound off.',
+      // A free-text type plus a description, as real planners sometimes return; the plan step
+      // maps it onto the comparison component and keeps the description.
+      visual: {
+        type: 'split screen',
+        description: 'Two columns side by side: sound on versus sound off',
+        text: ['Sound on', 'Sound off'],
+        left: [{ label: 'Hear every word', cue: 'spoken' }],
+        right: [{ label: 'Read the captions', cue: 'captions' }],
+      },
+      emphasis: ['captions'],
+      estDurationSec: 6,
+    },
+    {
+      id: 's5',
+      role: 'body',
+      narration: 'Real keys for Gemini, ElevenLabs and Deepgram replace these stand-ins.',
+      visual: {
+        type: 'bullet_list',
+        items: [
+          { label: 'Gemini writes the script', cue: 'Gemini' },
+          { label: 'ElevenLabs speaks it', cue: 'ElevenLabs' },
+          { label: 'Deepgram times it', cue: 'Deepgram' },
+        ],
+      },
+      emphasis: [],
+      estDurationSec: 6,
+    },
+    {
+      id: 's6',
+      role: 'closing',
+      narration: 'That is the whole engine, from one idea to one video. Follow for more.',
+      visual: { type: 'closing_cta', text: ['One idea.', 'One video.'] },
+      emphasis: ['one'],
+      estDurationSec: 5,
+    },
+  ];
+  return scenes;
+}
+
+/**
+ * The offline sample in Hindi (Devanagari captions and voice) or Hinglish (Roman captions,
+ * Devanagari voiceText), so offline runs in those languages show the right script.
+ */
+function localSample(language: 'hi' | 'hinglish', topic: string, short: string): SampleScene[] {
+  const t = topic.replace(/[?.!\s]+$/, '');
+  const hi = language === 'hi';
+  // [Hindi, Hinglish narration, Hinglish voiceText]
+  const line = (h: string, r: string, v: string) =>
+    hi ? { narration: h } : { narration: r, voiceText: v };
+  const pick = (h: string, r: string) => (hi ? h : r);
+  return [
+    {
+      id: 's1',
+      role: 'hook',
+      ...line(
+        `क्या आपने कभी ${t} के बारे में सोचा है? चलिए छोटे में समझते हैं।`,
+        `Kabhi socha hai ${t} ke baare mein? Chaliye short mein samajhte hain.`,
+        `कभी सोचा है ${t} के बारे में? चलिए शॉर्ट में समझते हैं।`,
+      ),
+      visual: { type: 'title_card', description: 'The topic as a large title', text: [short] },
+      emphasis: [pick('समझते', 'samajhte')],
+      estDurationSec: 4,
+    },
+    {
+      id: 's2',
+      role: 'body',
+      ...line(
+        'यह एक ऑफ़लाइन नमूना स्टोरीबोर्ड है, बिना किसी एआई के बना।',
+        'Yeh ek offline sample storyboard hai, bina kisi AI ke bana.',
+        'यह एक ऑफ़लाइन सैंपल स्टोरीबोर्ड है, बिना किसी एआई के बना।',
+      ),
+      visual: {
+        type: 'big_statement',
+        text: hi ? ['ऑफ़लाइन नमूना', 'स्टोरीबोर्ड'] : ['Offline sample', 'storyboard'],
+      },
+      emphasis: [pick('ऑफ़लाइन', 'offline')],
+      estDurationSec: 5,
+    },
+    {
+      id: 's3',
+      role: 'body',
+      ...line(
+        'हर वीडियो चार कदम में बनता है: पहले योजना, फिर आवाज़, फिर टाइमिंग, और आख़िर में रेंडर।',
+        'Har video chaar steps mein banta hai: pehle plan, phir voice, phir timing, aur last mein render.',
+        'हर वीडियो चार स्टेप्स में बनता है: पहले प्लान, फिर वॉइस, फिर टाइमिंग, और लास्ट में रेंडर।',
+      ),
+      visual: {
+        type: 'bullet_list',
+        items: hi
+          ? [
+              { label: 'योजना बनाओ', cue: 'योजना' },
+              { label: 'आवाज़ रिकॉर्ड करो', cue: 'आवाज़' },
+              { label: 'टाइमिंग मिलाओ', cue: 'टाइमिंग' },
+              { label: 'वीडियो रेंडर करो', cue: 'रेंडर' },
+            ]
+          : [
+              { label: 'Plan banao', cue: 'plan' },
+              { label: 'Voice record karo', cue: 'voice' },
+              { label: 'Timing sync karo', cue: 'timing' },
+              { label: 'Video render karo', cue: 'render' },
+            ],
+      },
+      emphasis: [pick('कदम', 'steps')],
+      estDurationSec: 8,
+    },
+    {
+      id: 's4',
+      role: 'body',
+      ...line(
+        'हर बोले गए शब्द के साथ कैप्शन चलते हैं, ताकि लोग बिना आवाज़ के भी देख सकें।',
+        'Har bole gaye word ke saath captions chalte hain, taaki log bina sound ke bhi dekh sakein.',
+        'हर बोले गए वर्ड के साथ कैप्शंस चलते हैं, ताकि लोग बिना साउंड के भी देख सकें।',
+      ),
+      visual: {
+        type: 'split screen',
+        description: 'Two columns side by side: sound on versus sound off',
+        text: hi ? ['आवाज़ के साथ', 'बिना आवाज़'] : ['Sound on', 'Sound off'],
+        left: [{ label: pick('हर शब्द सुनो', 'Har word suno'), cue: pick('शब्द', 'word') }],
+        right: [{ label: pick('कैप्शन पढ़ो', 'Captions padho'), cue: pick('कैप्शन', 'captions') }],
+      },
+      emphasis: [pick('कैप्शन', 'captions')],
+      estDurationSec: 6,
+    },
+    {
+      id: 's5',
+      role: 'body',
+      ...line(
+        'असली चाबियाँ लगाने पर असली स्क्रिप्ट, आवाज़ और टाइमिंग मिलती है।',
+        'Asli keys lagane par asli script, voice aur timing milti hai.',
+        'असली कीज़ लगाने पर असली स्क्रिप्ट, वॉइस और टाइमिंग मिलती है।',
+      ),
+      visual: {
+        type: 'bullet_list',
+        items: hi
+          ? [
+              { label: 'असली स्क्रिप्ट', cue: 'स्क्रिप्ट' },
+              { label: 'असली आवाज़', cue: 'आवाज़' },
+              { label: 'सही टाइमिंग', cue: 'टाइमिंग' },
+            ]
+          : [
+              { label: 'Asli script', cue: 'script' },
+              { label: 'Asli voice', cue: 'voice' },
+              { label: 'Sahi timing', cue: 'timing' },
+            ],
+      },
+      emphasis: [],
+      estDurationSec: 6,
+    },
+    {
+      id: 's6',
+      role: 'closing',
+      ...line(
+        'एक आइडिया से एक वीडियो, बस इतना ही। और जानने के लिए फ़ॉलो करें।',
+        'Ek idea se ek video, bas itna hi. Aur jaanne ke liye follow karein.',
+        'एक आइडिया से एक वीडियो, बस इतना ही। और जानने के लिए फ़ॉलो करें।',
+      ),
+      visual: {
+        type: 'closing_cta',
+        text: hi ? ['एक आइडिया।', 'एक वीडियो।'] : ['Ek idea.', 'Ek video.'],
+      },
+      emphasis: [pick('फ़ॉलो', 'follow')],
+      estDurationSec: 5,
+    },
+  ];
 }
 
 const SAMPLE_RATE = 22_050;
