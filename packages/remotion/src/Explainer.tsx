@@ -14,7 +14,9 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import { Backdrop, BeatAccents } from './Backdrop';
 import { Captions } from './Captions';
+import { backgroundTransform, beatFrames, cameraTransform, type Shot, shotPlan } from './camera';
 import type { ArtName } from './cartoon/art';
 import { CARTOON_STATEMENT_TYPES, CartoonBackground, CartoonStatement } from './cartoon/Cartoon';
 import { pickArts } from './cartoon/pick';
@@ -23,7 +25,7 @@ import { loadFonts } from './fonts';
 import { captionTickFrames, TICK_VOLUME } from './kinetic';
 import { MASCOT_CORNER, Mascot } from './mascot/Mascot';
 import { MASCOT_SCENE_TYPES, pickMood } from './mascot/mood';
-import { drift, exitOpacity, kenBurns } from './motion';
+import { exitOpacity, kenBurns } from './motion';
 import { BarChart } from './scenes/BarChart';
 import { BigNumber } from './scenes/BigNumber';
 import { BigStatement } from './scenes/BigStatement';
@@ -105,11 +107,15 @@ function SceneView({
   mascot,
   photo,
   index,
+  shots,
+  beats,
 }: {
   scene: SceneData;
   t: Template;
   fadeOut: boolean;
   art: ArtName | null;
+  shots: readonly Shot[];
+  beats: readonly number[];
   /** Documentary: the scene photo's URL for its photo card. */
   photo: string | undefined;
   index: number;
@@ -124,7 +130,8 @@ function SceneView({
     <AbsoluteFill
       style={{
         opacity: fadeOut ? exitOpacity(frame, scene.durationFrames) : 1,
-        transform: drift(frame, scene.durationFrames),
+        // The camera: short shots with reframes, a slow push and pan, a punch on each beat.
+        transform: cameraTransform(frame, shots, beats),
       }}
     >
       {cartoon ? (
@@ -145,6 +152,24 @@ function SceneView({
       {mascot && !cartoon && !doc ? (
         <div style={{ position: 'absolute', ...MASCOT_CORNER }}>{mascot}</div>
       ) : null}
+    </AbsoluteFill>
+  );
+}
+
+/** The background, moved by the camera at a slower rate the other way (parallax). */
+function ParallaxLayer({
+  shots,
+  beats,
+  children,
+}: {
+  shots: readonly Shot[];
+  beats: readonly number[];
+  children: ReactNode;
+}) {
+  const frame = useCurrentFrame();
+  return (
+    <AbsoluteFill style={{ transform: backgroundTransform(frame, shots, beats) }}>
+      {children}
     </AbsoluteFill>
   );
 }
@@ -255,6 +280,17 @@ export function Explainer(props: ExplainerProps) {
       />
     );
   };
+  // Each scene's shots and beats, from its own spoken words (on the scene's clock).
+  const motion = props.scenes.map((scene, index) => {
+    const end = scene.fromFrame + scene.durationFrames;
+    const words = allWords
+      .filter((f) => f >= scene.fromFrame && f < end)
+      .map((f) => f - scene.fromFrame);
+    return {
+      shots: shotPlan(scene.durationFrames, words, index),
+      beats: beatFrames(scene.durationFrames, words),
+    };
+  });
   const arts = t.cartoon
     ? pickArts(props.scenes, (s) => CARTOON_STATEMENT_TYPES.has(s.visual.type))
     : props.scenes.map(() => null);
@@ -272,31 +308,35 @@ export function Explainer(props: ExplainerProps) {
             name={`${scene.id} · ${scene.visual.type}${into ? ` · ${into}` : ''}`}
           >
             <TransitionLayer into={into} out={out} durationFrames={scene.durationFrames} t={t}>
-              {t.cartoon ? (
-                <CartoonBackground index={index} durationFrames={scene.durationFrames} />
-              ) : t.documentary ? (
-                <>
-                  <DocPaper index={index} />
-                  {/* Statement scenes show their photo as a card; the rest behind paper. */}
-                  {withAssets && scene.imageKey && !DOC_STATEMENT_TYPES.has(scene.visual.type) ? (
-                    <Background
-                      src={staticFile(`${props.assetBase}/${scene.imageKey}`)}
-                      scene={scene}
-                      index={index}
-                      t={t}
-                      fadeOut={!out}
-                    />
-                  ) : null}
-                </>
-              ) : withAssets && scene.imageKey ? (
-                <Background
-                  src={staticFile(`${props.assetBase}/${scene.imageKey}`)}
-                  scene={scene}
-                  index={index}
-                  t={t}
-                  fadeOut={!out}
-                />
-              ) : null}
+              <ParallaxLayer shots={motion[index]?.shots ?? []} beats={motion[index]?.beats ?? []}>
+                {t.cartoon ? (
+                  <CartoonBackground index={index} durationFrames={scene.durationFrames} />
+                ) : t.documentary ? (
+                  <>
+                    <DocPaper index={index} />
+                    {/* Statement scenes show their photo as a card; the rest behind paper. */}
+                    {withAssets && scene.imageKey && !DOC_STATEMENT_TYPES.has(scene.visual.type) ? (
+                      <Background
+                        src={staticFile(`${props.assetBase}/${scene.imageKey}`)}
+                        scene={scene}
+                        index={index}
+                        t={t}
+                        fadeOut={!out}
+                      />
+                    ) : null}
+                  </>
+                ) : withAssets && scene.imageKey ? (
+                  <Background
+                    src={staticFile(`${props.assetBase}/${scene.imageKey}`)}
+                    scene={scene}
+                    index={index}
+                    t={t}
+                    fadeOut={!out}
+                  />
+                ) : (
+                  <Backdrop index={index} t={t} beats={motion[index]?.beats ?? []} />
+                )}
+              </ParallaxLayer>
               <SceneView
                 scene={scene}
                 t={t}
@@ -304,12 +344,15 @@ export function Explainer(props: ExplainerProps) {
                 art={arts[index] ?? null}
                 mascot={mascotFor(scene, index)}
                 index={index}
+                shots={motion[index]?.shots ?? []}
+                beats={motion[index]?.beats ?? []}
                 photo={
                   withAssets && scene.imageKey
                     ? staticFile(`${props.assetBase}/${scene.imageKey}`)
                     : undefined
                 }
               />
+              <BeatAccents index={index} t={t} beats={motion[index]?.beats ?? []} />
             </TransitionLayer>
             {withAssets && scene.audioKey ? (
               <Sequence durationInFrames={scene.durationFrames} layout="none" name="voice">

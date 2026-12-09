@@ -13,6 +13,43 @@ export const SKIES = [
   { top: '#BDE7FF', bottom: '#FFF6E5', far: '#B2F2BB', near: '#69DB7C', sun: '#FFD43B' },
   { top: '#FFD8C2', bottom: '#FFF6E5', far: '#FFC9A8', near: '#FF9F7A', sun: '#FFE066' },
   { top: '#C3FAE8', bottom: '#FFF6E5', far: '#96F2D7', near: '#38D9A9', sun: '#FFF3BF' },
+  { top: '#D0BFFF', bottom: '#FFF0F6', far: '#E5DBFF', near: '#B197FC', sun: '#FFE8CC' },
+  { top: '#A5D8FF', bottom: '#E7F5FF', far: '#99E9F2', near: '#3BC9DB', sun: '#FFEC99' },
+] as const;
+
+/** Hill shapes (far row, near row); scenes take turns, offset from the sky so pairs vary. */
+export const HILLS = [
+  [
+    'M-200 1560c220-140 420-140 620-30s420 120 640-20 400-60 300 40V1920H-200z',
+    'M-200 1700c260-110 480-80 700 10s460 60 700-40 300 0 200 30V1920H-200z',
+  ],
+  [
+    'M-200 1500c180-60 360-200 560-120s380 160 600 60 420-120 320 0V1920H-200z',
+    'M-200 1660c320-40 520-160 760-60s420 80 640 20 200 10 100 40V1920H-200z',
+  ],
+  [
+    'M-200 1600c300-180 520-60 700-120s360-140 580-20 300 60 200 80V1920H-200z',
+    'M-200 1740c200-90 400-30 620-80s440-90 680 0 200 20 100 30V1920H-200z',
+  ],
+] as const;
+
+/** Cloud layouts per scene. */
+const CLOUD_SETS = [
+  [
+    [90, 150, 1.6],
+    [620, 330, 1.2],
+    [340, 70, 0.9],
+  ],
+  [
+    [700, 120, 1.4],
+    [120, 380, 1.0],
+    [460, 250, 0.8],
+  ],
+  [
+    [300, 180, 1.8],
+    [820, 420, 0.9],
+    [40, 60, 1.0],
+  ],
 ] as const;
 
 /** How far the layers drift across a scene, in px: far layers move less (parallax). */
@@ -49,6 +86,8 @@ export function CartoonBackground({
 }) {
   const frame = useCurrentFrame();
   const sky = SKIES[index % SKIES.length] ?? SKIES[0];
+  const hills = HILLS[(index + Math.floor(index / SKIES.length)) % HILLS.length] ?? HILLS[0];
+  const clouds = CLOUD_SETS[(index * 2) % CLOUD_SETS.length] ?? CLOUD_SETS[0];
   const dir = index % 2 === 0 ? 1 : -1;
   const d = (px: number) => drift(frame, durationFrames, px, dir);
   return (
@@ -66,21 +105,15 @@ export function CartoonBackground({
           <circle cx={index % 2 === 0 ? 860 : 220} cy={230} r={110} fill={sky.sun} opacity={0.9} />
         </g>
         <g transform={`translate(${d(DRIFT.clouds)} 0)`}>
-          <Cloud x={90} y={150} s={1.6} />
-          <Cloud x={620} y={330} s={1.2} />
-          <Cloud x={340} y={70} s={0.9} />
+          {clouds.map(([x, y, s]) => (
+            <Cloud key={`${x}-${y}`} x={x} y={y} s={s} />
+          ))}
         </g>
         <g transform={`translate(${d(DRIFT.far)} 0)`}>
-          <path
-            d="M-200 1560c220-140 420-140 620-30s420 120 640-20 400-60 300 40V1920H-200z"
-            fill={sky.far}
-          />
+          <path d={hills[0]} fill={sky.far} />
         </g>
         <g transform={`translate(${d(DRIFT.near)} 0)`}>
-          <path
-            d="M-200 1700c260-110 480-80 700 10s460 60 700-40 300 0 200 30V1920H-200z"
-            fill={sky.near}
-          />
+          <path d={hills[1]} fill={sky.near} />
         </g>
       </svg>
     </AbsoluteFill>
@@ -168,8 +201,8 @@ export function CartoonStatement({
           marginBottom: 36,
         }}
       >
-        {/* With the mascot beside it, the illustration shrinks a little to make room. */}
-        <Illustration name={art ?? pickArt(scene)} size={side ? 430 : 480} />
+        {/* Big, to fill the frame; with the mascot beside it, a little smaller to make room. */}
+        <Illustration name={art ?? pickArt(scene)} size={side ? 520 : 600} />
         {side}
       </div>
       {lines.map((line, i) => (

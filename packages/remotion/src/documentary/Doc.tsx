@@ -45,6 +45,9 @@ export function docLayout(withMascot: boolean): { card: Box; text: Box; mascot: 
   };
 }
 
+/** Paper tones; scenes take turns so cuts don't look the same. */
+export const PAPERS = ['#F2EBDD', '#EFE4CF', '#F4EEE6', '#EAE2D2'] as const;
+
 const INK = '#221E1A';
 const RED = '#B23A2E';
 const MARKER = 'rgba(242,193,78,0.75)';
@@ -65,7 +68,7 @@ export function DocPaper({ index }: { index: number }) {
   const frame = useCurrentFrame();
   const seed = (Math.floor(frame / 2) + index * 7) % 50;
   return (
-    <AbsoluteFill style={{ background: '#F2EBDD' }}>
+    <AbsoluteFill style={{ background: PAPERS[index % PAPERS.length] }}>
       <svg aria-hidden="true" width={1080} height={1920} style={{ position: 'absolute' }}>
         <filter id={`paper-${index}`}>
           <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves={3} seed={index + 3} />
