@@ -209,7 +209,7 @@ export function writeProject(req: StartInput): {
           createdAt,
         },
   );
-  const parsedStoryboard = Storyboard.parse(req.storyboard);
+  const parsedStoryboard = alignStyle(Storyboard.parse(req.storyboard), input.settings);
   const parsedVersions = (req.versions ?? []).slice(-MAX_VERSIONS).map((entry) => ({
     ...entry,
     storyboard: Storyboard.parse(entry.storyboard),
@@ -227,6 +227,18 @@ export function writeProject(req: StartInput): {
   persistVersions(dir, parsedVersions, parsedStoryboard);
 
   return { slug, pDir, files: { input, storyboard: parsedStoryboard } };
+}
+
+/**
+ * The run's style is the one in the request settings (the user's latest pick), so the rendered
+ * style and the picture step always agree: a Flat Cartoon request makes no pictures even when
+ * the storyboard sent with it named another style. Under "Let AI choose" the storyboard keeps
+ * the planner's pick.
+ */
+export function alignStyle(storyboard: Storyboard, settings: Settings): Storyboard {
+  if (settings.styleAuto) return storyboard;
+  const { styleAuto: _auto, ...rest } = storyboard.settings;
+  return { ...storyboard, settings: { ...rest, templateId: settings.templateId } };
 }
 
 /**

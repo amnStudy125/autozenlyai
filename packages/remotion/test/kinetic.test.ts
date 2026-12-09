@@ -35,6 +35,8 @@ describe('caption styles', () => {
     }
     expect(wordMotion('pop', 0).scale).toBeLessThan(1);
     expect(wordMotion('slam', 0).scale).toBeGreaterThan(1);
+    // Stays inside the caption pill: never more than 1.25x.
+    expect(wordMotion('slam', 0).scale).toBeLessThanOrEqual(1.25);
     // Pop overshoots a little on the way in.
     const mid = [1, 2, 3, 4, 5].map((f) => wordMotion('pop', f).scale);
     expect(Math.max(...mid)).toBeGreaterThan(1);

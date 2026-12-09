@@ -4,6 +4,7 @@ import {
   LANGUAGES,
   LENGTHS,
   MUSIC_MOODS,
+  STYLE_AUTO,
   TEMPLATES,
   TONES,
   VOICES,
@@ -18,9 +19,10 @@ export function sanitizeSettings(raw: unknown, fallback = DEFAULT_SETTINGS): Edi
   const lengthSec = LENGTHS.includes(r.lengthSec as EditorSettings['lengthSec'])
     ? (r.lengthSec as EditorSettings['lengthSec'])
     : fallback.lengthSec;
-  const templateId = TEMPLATES.some((t) => t.id === r.templateId)
-    ? (r.templateId as EditorSettings['templateId'])
-    : fallback.templateId;
+  const templateId =
+    r.templateId === STYLE_AUTO || TEMPLATES.some((t) => t.id === r.templateId)
+      ? (r.templateId as EditorSettings['templateId'])
+      : fallback.templateId;
   const voiceId = VOICES.some((v) => v.id === r.voiceId)
     ? (r.voiceId as EditorSettings['voiceId'])
     : fallback.voiceId;

@@ -135,7 +135,7 @@
     {
       "id": "budget-rule",
       "topic": "The 50/30/20 budgeting rule",
-      "settings": { "lengthSec": 60, "templateId": "flat-cartoon", "tone": "professional" }
+      "settings": { "lengthSec": 60, "templateId": "bold-dark", "tone": "professional" }
     },
     {
       "id": "antibiotics",
@@ -161,6 +161,11 @@
       "id": "recycling",
       "topic": "What really happens to your recycling",
       "settings": { "lengthSec": 30, "templateId": "chalkboard", "musicMood": "calm" }
+    },
+    {
+      "id": "piggy-bank",
+      "topic": "Why saving a little pocket money every week adds up",
+      "settings": { "lengthSec": 30, "templateId": "flat-cartoon", "musicMood": "upbeat" }
     }
   ]
 }

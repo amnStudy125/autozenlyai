@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FakeImageGen, FakeLLM, FakeTranscriber, FakeTTS, LocalStorage } from '@autozenly/adapters';
-import type { Context, ImageGen, Renderer, RenderInput } from '@autozenly/core';
+import type { Context, ImageGen, Renderer, RenderInput, Settings } from '@autozenly/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { make } from '../src/make';
 import { DEFAULT_SETTINGS, ProjectState } from '../src/project';
@@ -14,7 +14,7 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-function setup(images?: ImageGen) {
+function setup(images?: ImageGen, extra: Partial<Settings> = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'az-img-'));
   dirs.push(dir);
   writeFileSync(
@@ -22,7 +22,7 @@ function setup(images?: ImageGen) {
     JSON.stringify({
       mode: 'topic',
       topic: 'Why is the sky blue?',
-      settings: { ...DEFAULT_SETTINGS, lengthSec: 30 },
+      settings: { ...DEFAULT_SETTINGS, lengthSec: 30, ...extra },
       createdAt: '2026-11-20T00:00:00Z',
     }),
   );
@@ -65,6 +65,25 @@ function counting(fail: (prompt: string) => boolean = () => false) {
 }
 
 describe('images step', () => {
+  it('makes no pictures for Flat Cartoon, which draws its own backgrounds', async () => {
+    const { gen, calls } = counting();
+    const { ctx, inputs } = setup(gen, { templateId: 'flat-cartoon' });
+    const lines: string[] = [];
+    await make(ctx, { slug: 'sky', onProgress: (_s, m) => lines.push(m) });
+    expect(calls()).toBe(0);
+    expect(inputs[0]?.scenes.every((s) => !s.imageKey)).toBe(true);
+    expect(lines.some((l) => l.includes('draws its own backgrounds'))).toBe(true);
+  });
+
+  it('makes no pictures when "Let AI choose" picks Flat Cartoon', async () => {
+    const { gen, calls } = counting();
+    const { ctx, inputs } = setup(gen, { styleAuto: true });
+    // The offline planner names no style, so the keyword fallback decides: "sky" → Flat Cartoon.
+    await make(ctx, { slug: 'sky' });
+    expect(inputs[0]?.templateId).toBe('flat-cartoon');
+    expect(calls()).toBe(0);
+  });
+
   it('gives every scene a picture, then reuses them on the next run', async () => {
     const { gen, calls } = counting();
     const { ctx, inputs } = setup(gen);

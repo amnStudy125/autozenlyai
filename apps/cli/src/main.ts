@@ -47,6 +47,7 @@ function withSettings(cmd: Command): Command {
         'bold-dark',
         'chalkboard',
         'flat-cartoon',
+        'auto',
       ]),
     )
     .option(
@@ -66,7 +67,8 @@ function withSettings(cmd: Command): Command {
 }
 
 function buildSettings(o: SettingsOpts, envModel: string): Settings {
-  if (o.template && !(ENABLED_TEMPLATES as readonly string[]).includes(o.template)) {
+  const auto = o.template === 'auto';
+  if (o.template && !auto && !(ENABLED_TEMPLATES as readonly string[]).includes(o.template)) {
     throw new Error(
       `The ${o.template} template isn't built yet. Available now: ${ENABLED_TEMPLATES.join(', ')}.`,
     );
@@ -77,7 +79,9 @@ function buildSettings(o: SettingsOpts, envModel: string): Settings {
     ...(o.length && { lengthSec: Number(o.length) }),
     ...(o.tone && { tone: o.tone }),
     ...(o.level && { level: o.level }),
-    ...(o.template && { templateId: o.template }),
+    ...(o.template && !auto && { templateId: o.template }),
+    // "auto": the planner picks the style from the topic (templateId stays a placeholder).
+    ...(auto && { styleAuto: true }),
     ...(o.voice && { voiceId: o.voice }),
     ...(o.music && { musicMood: o.music }),
     ...(o.model && { voiceModel: o.model }),

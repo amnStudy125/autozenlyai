@@ -2,12 +2,33 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ART, type ArtName } from '../src/cartoon/art';
 import { CARTOON_STATEMENT_TYPES, DRIFT, drift, SKIES } from '../src/cartoon/Cartoon';
-import { pickArt } from '../src/cartoon/pick';
+import { pickArt, pickArts } from '../src/cartoon/pick';
 import { getTemplate } from '../src/templates';
 
 const scene = (visual: Record<string, unknown>, narration?: string) => ({
   visual: { type: 'big_statement', ...visual } as never,
   ...(narration ? { narration } : {}),
+});
+
+describe('pickArts', () => {
+  it('never shows the same illustration twice in a row when there is another match', () => {
+    const scenes = [
+      scene({ text: ['Compound interest'] }),
+      scene({ text: ['Interest grows', 'every year'] }),
+      scene({ text: ['Interest'] }),
+      { visual: { type: 'bullet_list', items: [] } as never },
+      scene({ text: ['More interest'] }),
+    ];
+    const arts = pickArts(scenes, (s) => s.visual.type !== 'bullet_list');
+    expect(arts[0]).toBe('percent');
+    expect(arts[1]).not.toBe(arts[0]); // its next match (calendar for "year")
+    expect(arts[2]).not.toBe(arts[1]); // only "percent" fits, which differs from arts[1]
+    expect(arts[3]).toBeNull(); // shows no illustration, so it doesn't count
+    expect(arts[4]).not.toBe(arts[2]); // falls back to the sparkle rather than repeat
+    for (let i = 1; i < arts.length; i++) {
+      if (arts[i] && arts[i - 1]) expect(arts[i]).not.toBe(arts[i - 1]);
+    }
+  });
 });
 
 describe('pickArt', () => {

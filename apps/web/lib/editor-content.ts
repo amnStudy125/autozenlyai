@@ -20,7 +20,25 @@ export const TEMPLATES = [
     desc: 'Friendly teacher style',
     img: '/home/photosynthesis.webp',
   },
+  {
+    id: 'flat-cartoon',
+    name: 'Flat Cartoon',
+    desc: 'Bright drawings for lessons and money basics',
+    img: '/home/flat-cartoon.webp',
+  },
 ] as const;
+
+/** "Let AI choose": the script writer picks one of the TEMPLATES from the topic. */
+export const STYLE_AUTO = 'auto';
+export const STYLE_AUTO_NAME = 'Let AI choose';
+
+export type TemplateChoice = (typeof TEMPLATES)[number]['id'] | typeof STYLE_AUTO;
+
+/** Display name for a style choice. */
+export function styleName(id: string): string {
+  if (id === STYLE_AUTO) return STYLE_AUTO_NAME;
+  return TEMPLATES.find((t) => t.id === id)?.name ?? TEMPLATES[0].name;
+}
 
 /** Home dashboard template ids mapped to the editor template ids above. */
 export const DASHBOARD_TO_EDITOR_TEMPLATE = {
@@ -64,7 +82,8 @@ export type LengthSec = (typeof LENGTHS)[number];
 export interface EditorSettings {
   lengthSec: LengthSec;
   tone: (typeof TONES)[number]['id'];
-  templateId: (typeof TEMPLATES)[number]['id'];
+  /** A style, or "auto" to let the script writer pick one. */
+  templateId: TemplateChoice;
   voiceId: (typeof VOICES)[number]['id'];
   musicMood: (typeof MUSIC_MOODS)[number]['id'];
   /** Unset means English. */
@@ -74,7 +93,7 @@ export interface EditorSettings {
 export const DEFAULT_SETTINGS: EditorSettings = {
   lengthSec: 60,
   tone: 'simple',
-  templateId: 'clean-light',
+  templateId: STYLE_AUTO,
   voiceId: 'brian',
   musicMood: 'calm',
 };
@@ -86,13 +105,31 @@ export const TRY = [
   'How large language models work',
 ];
 
+/**
+ * Settings for a video run: the editor's choices, with the style taken from the storyboard
+ * (the planner's pick under "Let AI choose", or whatever the user changed it to since).
+ */
+export function runSettings(
+  s: EditorSettings,
+  storyboard: Pick<Settings, 'templateId' | 'styleAuto'>,
+): Settings {
+  const { styleAuto: _auto, ...rest } = toSettings(s);
+  return {
+    ...rest,
+    templateId: storyboard.templateId,
+    ...(storyboard.styleAuto ? { styleAuto: true } : {}),
+  };
+}
+
 /** Fills the editor's settings into the full core `Settings` the pipeline expects. */
 export function toSettings(s: EditorSettings): Settings {
   return {
     lengthSec: s.lengthSec,
     tone: s.tone,
     level: 'beginner',
-    templateId: s.templateId,
+    // "Let AI choose" sends a placeholder style; the planner replaces it with its pick.
+    templateId: s.templateId === STYLE_AUTO ? 'clean-light' : s.templateId,
+    ...(s.templateId === STYLE_AUTO ? { styleAuto: true } : {}),
     voiceId: s.voiceId,
     voiceModel: 'eleven_flash_v2_5',
     voiceSpeed: 1.0,

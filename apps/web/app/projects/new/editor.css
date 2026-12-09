@@ -246,6 +246,20 @@
   background-repeat: no-repeat;
   background-position: right 12px center;
 }
+.editor-style-pick {
+  max-width: 260px;
+  margin-top: 12px;
+}
+.editor-style-pick .editor-opt-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.editor-chip.editor-chip-ai {
+  font-size: 11px;
+  padding: 1px 8px;
+  text-transform: none;
+}
 .editor-opt select:focus {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

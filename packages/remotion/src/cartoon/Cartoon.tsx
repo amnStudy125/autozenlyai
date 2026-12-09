@@ -147,14 +147,14 @@ export function Illustration({
  * The Flat Cartoon layout for statement-style scenes (title, big statement, quote, closing): a
  * big illustration with the headline under it, above the captions.
  */
-export function CartoonStatement({ scene, t }: SceneProps) {
+export function CartoonStatement({ scene, t, art }: SceneProps & { art?: ArtName | null }) {
   const frame = useCurrentFrame();
   const lines = (scene.visual.text ?? []).slice(0, 2);
   const size = fitSize(lines, 92, 1080 - SAFE.side * 2, t.displayCharWidth);
   return (
     <SceneFrame bottom={680} align="center" style={{ textAlign: 'center' }}>
       <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 36 }}>
-        <Illustration name={pickArt(scene)} size={480} />
+        <Illustration name={art ?? pickArt(scene)} size={480} />
       </div>
       {lines.map((line, i) => (
         <div

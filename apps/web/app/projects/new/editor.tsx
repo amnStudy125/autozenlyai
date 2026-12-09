@@ -9,6 +9,10 @@ import {
   LANGUAGES,
   LENGTHS,
   MUSIC_MOODS,
+  runSettings,
+  STYLE_AUTO,
+  STYLE_AUTO_NAME,
+  styleName,
   TEMPLATES,
   TONES,
   TRY,
@@ -165,9 +169,10 @@ export function ProjectEditor() {
     const saved = loadPreferences();
     const params = new URLSearchParams(window.location.search);
     const tplParam = params.get('template');
-    const override = TEMPLATES.some((t) => t.id === tplParam)
-      ? (tplParam as EditorSettings['templateId'])
-      : undefined;
+    const override =
+      tplParam === STYLE_AUTO || TEMPLATES.some((t) => t.id === tplParam)
+        ? (tplParam as EditorSettings['templateId'])
+        : undefined;
     const lengthParam = Number(params.get('length'));
     const lengthOverride = LENGTHS.find((n) => n === lengthParam);
     setSettings({
@@ -316,7 +321,7 @@ export function ProjectEditor() {
         body: JSON.stringify({
           mode,
           [mode === 'topic' ? 'topic' : 'notes']: topic.trim(),
-          settings: toSettings(settings),
+          settings: runSettings(settings, storyboard.settings),
           storyboard,
           versions: versions.slice(-MAX_VERSIONS),
           confirmLive,
@@ -338,7 +343,11 @@ export function ProjectEditor() {
   }
 
   const totalSec = storyboard?.scenes.reduce((sum, s) => sum + s.estDurationSec, 0) ?? 0;
-  const tpl = TEMPLATES.find((t) => t.id === settings.templateId) ?? TEMPLATES[0];
+  // The style shown and rendered: the storyboard's once there is one (the AI's pick under
+  // "Let AI choose"), else the menu choice.
+  const styleId = storyboard?.settings.templateId ?? settings.templateId;
+  const tpl = TEMPLATES.find((t) => t.id === styleId) ?? TEMPLATES[0];
+  const styleLabel = styleName(styleId);
   const voice = VOICES.find((v) => v.id === settings.voiceId) ?? VOICES[0];
   const music = MUSIC_MOODS.find((m) => m.id === settings.musicMood) ?? MUSIC_MOODS[0];
   const genStage = GEN_STAGES[genIndex] ?? GEN_STAGES[0];
@@ -402,6 +411,15 @@ export function ProjectEditor() {
     setStoryboard((prev) => (prev ? { ...prev, title: value } : prev));
   }
 
+  /** Changing the style on the storyboard replaces the AI's pick. */
+  function updateStyle(id: Storyboard['settings']['templateId']) {
+    setStoryboard((prev) => {
+      if (!prev) return prev;
+      const { styleAuto: _auto, ...rest } = prev.settings;
+      return { ...prev, settings: { ...rest, templateId: id } };
+    });
+  }
+
   function updateScene(id: string, patch: Partial<Scene>) {
     setStoryboard((prev) =>
       prev
@@ -433,9 +451,13 @@ export function ProjectEditor() {
       const lengthSec = LENGTHS.includes(sb.settings.lengthSec as EditorSettings['lengthSec'])
         ? (sb.settings.lengthSec as EditorSettings['lengthSec'])
         : prev.lengthSec;
-      const templateId = TEMPLATES.some((t) => t.id === sb.settings.templateId)
-        ? (sb.settings.templateId as EditorSettings['templateId'])
-        : prev.templateId;
+      // Under "Let AI choose" the storyboard carries the pick; the menu stays on "Let AI choose".
+      const templateId =
+        prev.templateId === STYLE_AUTO && sb.settings.styleAuto
+          ? prev.templateId
+          : TEMPLATES.some((t) => t.id === sb.settings.templateId)
+            ? (sb.settings.templateId as EditorSettings['templateId'])
+            : prev.templateId;
       const voiceId = VOICES.some((v) => v.id === sb.settings.voiceId)
         ? (sb.settings.voiceId as EditorSettings['voiceId'])
         : prev.voiceId;
@@ -632,7 +654,7 @@ export function ProjectEditor() {
               </div>
 
               <label className="editor-opt">
-                <span className="editor-opt-label">Template</span>
+                <span className="editor-opt-label">Style</span>
                 <select
                   value={settings.templateId}
                   onChange={(e) =>
@@ -642,6 +664,7 @@ export function ProjectEditor() {
                     }))
                   }
                 >
+                  <option value={STYLE_AUTO}>{STYLE_AUTO_NAME}</option>
                   {TEMPLATES.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name}
@@ -771,8 +794,28 @@ export function ProjectEditor() {
                 />
                 <p className="editor-sub">
                   {storyboard.scenes.length} scenes · about {Math.round(totalSec)} seconds ·{' '}
-                  {tpl.name}. Edit scenes directly, ask for revisions below, or generate.
+                  {styleLabel}. Edit scenes directly, ask for revisions below, or generate.
                 </p>
+                <label className="editor-opt editor-style-pick">
+                  <span className="editor-opt-label">
+                    Style
+                    {storyboard.settings.styleAuto ? (
+                      <span className="editor-chip editor-chip-ai">Picked by AI</span>
+                    ) : null}
+                  </span>
+                  <select
+                    value={storyboard.settings.templateId}
+                    onChange={(e) =>
+                      updateStyle(e.target.value as Storyboard['settings']['templateId'])
+                    }
+                  >
+                    {TEMPLATES.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
               {versions.length > 0 && (
                 <button
@@ -998,7 +1041,7 @@ export function ProjectEditor() {
               <span className="editor-eyebrow">Step 4 · Review</span>
               <h1 id="review-title">{storyboard.title}</h1>
               <p className="editor-meta">
-                {settings.lengthSec}s · {tpl.name} · Voice {voice.name} · Music {music.name}
+                {settings.lengthSec}s · {styleLabel} · Voice {voice.name} · Music {music.name}
               </p>
 
               <ol className="editor-scenes editor-scenes-readonly">

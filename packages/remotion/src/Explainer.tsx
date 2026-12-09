@@ -15,7 +15,9 @@ import {
   useVideoConfig,
 } from 'remotion';
 import { Captions } from './Captions';
+import type { ArtName } from './cartoon/art';
 import { CARTOON_STATEMENT_TYPES, CartoonBackground, CartoonStatement } from './cartoon/Cartoon';
+import { pickArts } from './cartoon/pick';
 import { loadFonts } from './fonts';
 import { captionTickFrames, TICK_VOLUME } from './kinetic';
 import { drift, exitOpacity, kenBurns } from './motion';
@@ -92,12 +94,20 @@ function Background({
   );
 }
 
-function SceneView({ scene, t, fadeOut }: { scene: SceneData; t: Template; fadeOut: boolean }) {
+function SceneView({
+  scene,
+  t,
+  fadeOut,
+  art,
+}: {
+  scene: SceneData;
+  t: Template;
+  fadeOut: boolean;
+  art: ArtName | null;
+}) {
   const frame = useCurrentFrame();
-  const Component =
-    t.cartoon && CARTOON_STATEMENT_TYPES.has(scene.visual.type)
-      ? CartoonStatement
-      : (COMPONENTS[scene.visual.type] ?? BigStatement);
+  const cartoon = t.cartoon && CARTOON_STATEMENT_TYPES.has(scene.visual.type);
+  const Component = COMPONENTS[scene.visual.type] ?? BigStatement;
   return (
     <AbsoluteFill
       style={{
@@ -105,7 +115,11 @@ function SceneView({ scene, t, fadeOut }: { scene: SceneData; t: Template; fadeO
         transform: drift(frame, scene.durationFrames),
       }}
     >
-      <Component scene={scene} t={t} />
+      {cartoon ? (
+        <CartoonStatement scene={scene} t={t} art={art} />
+      ) : (
+        <Component scene={scene} t={t} />
+      )}
     </AbsoluteFill>
   );
 }
@@ -199,6 +213,9 @@ export function Explainer(props: ExplainerProps) {
   const t = getTemplate(props.templateId);
   const transitions = planTransitions(props.scenes.map((s) => s.id));
   const withAssets = props.assetBase !== undefined;
+  const arts = t.cartoon
+    ? pickArts(props.scenes, (s) => CARTOON_STATEMENT_TYPES.has(s.visual.type))
+    : props.scenes.map(() => null);
   return (
     <AbsoluteFill style={{ background: t.surface }}>
       {props.scenes.map((scene, index) => {
@@ -224,7 +241,7 @@ export function Explainer(props: ExplainerProps) {
                   fadeOut={!out}
                 />
               ) : null}
-              <SceneView scene={scene} t={t} fadeOut={!out} />
+              <SceneView scene={scene} t={t} fadeOut={!out} art={arts[index] ?? null} />
             </TransitionLayer>
             {withAssets && scene.audioKey ? (
               <Sequence durationInFrames={scene.durationFrames} layout="none" name="voice">

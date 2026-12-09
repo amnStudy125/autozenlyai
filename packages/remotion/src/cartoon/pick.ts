@@ -164,7 +164,34 @@ function tokens(text: string): string[] {
     .filter(Boolean);
 }
 
-export function pickArt(scene: Pick<SceneData, 'visual'> & { narration?: string }): ArtName {
+type ArtScene = Pick<SceneData, 'visual'> & { narration?: string };
+
+export function pickArt(scene: ArtScene): ArtName {
+  return artCandidates(scene)[0] ?? 'sparkle';
+}
+
+/**
+ * One illustration per scene, in order, never the same as the one just shown when the scene has
+ * another match (its next icon or keyword, else the sparkle). Only scenes that show an
+ * illustration (`shows`) count, so two illustrated scenes in a row always differ when they can.
+ */
+export function pickArts(scenes: ArtScene[], shows: (s: ArtScene) => boolean): (ArtName | null)[] {
+  let prev: ArtName | null = null;
+  return scenes.map((s) => {
+    if (!shows(s)) return null;
+    const list = artCandidates(s);
+    const art = list.find((a) => a !== prev) ?? list[0] ?? 'sparkle';
+    prev = art;
+    return art;
+  });
+}
+
+/** Every illustration that fits the scene, best first, ending with the generic sparkle. */
+export function artCandidates(scene: ArtScene): ArtName[] {
+  const out: ArtName[] = [];
+  const add = (a: ArtName | undefined) => {
+    if (a && !out.includes(a)) out.push(a);
+  };
   const v = scene.visual;
   const hints = [
     ...(v.icons ?? []),
@@ -172,10 +199,7 @@ export function pickArt(scene: Pick<SceneData, 'visual'> & { narration?: string 
     ...(v.left ?? []).map((i) => i.icon),
     ...(v.right ?? []).map((i) => i.icon),
   ];
-  for (const h of hints) {
-    const art = h ? ICON_HINTS[h.toLowerCase()] : undefined;
-    if (art) return art;
-  }
+  for (const h of hints) add(h ? ICON_HINTS[h.toLowerCase()] : undefined);
   const words = new Set(
     tokens(
       [
@@ -187,7 +211,8 @@ export function pickArt(scene: Pick<SceneData, 'visual'> & { narration?: string 
     ),
   );
   for (const [art, list] of WORDS) {
-    if (list.some((w) => words.has(w))) return art;
+    if (list.some((w) => words.has(w))) add(art);
   }
-  return 'sparkle';
+  add('sparkle');
+  return out;
 }

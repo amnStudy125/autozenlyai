@@ -28,13 +28,17 @@ function backOut(p: number): number {
  * A word's look `since` frames after it is spoken (negative = not yet spoken). Unspoken words
  * are invisible but keep their space, so the line never reflows as words arrive.
  */
+/** How much bigger a slammed hook word starts than its resting size. */
+export const SLAM_EXTRA = 0.25;
+
 export function wordMotion(style: CaptionStyle, since: number): { opacity: number; scale: number } {
   if (since < 0) return { opacity: 0, scale: 1 };
   const p = Math.min(1, since / WORD_IN_FRAMES[style]);
   const opacity = Math.min(1, since / 2 + 0.25);
   if (style === 'slam') {
-    // Lands from big to normal size, fast at first.
-    return { opacity, scale: 1 + 0.45 * (1 - p) ** 3 };
+    // Lands from big to normal size, fast at first. Starting at 1.25x keeps the word inside
+    // the caption pill (bigger starts spilled past its edge for a few frames).
+    return { opacity, scale: 1 + SLAM_EXTRA * (1 - p) ** 3 };
   }
   const from = style === 'box' ? 0.75 : 0.55;
   return { opacity, scale: from + (1 - from) * backOut(p) };

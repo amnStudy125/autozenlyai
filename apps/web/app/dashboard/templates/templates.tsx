@@ -45,6 +45,16 @@ const TEMPLATE_DETAILS: {
     alt: 'Chalkboard template preview',
     swatches: ['#1F3B2D', '#F7F5EE', '#F2C94C', '#315442'],
   },
+  {
+    id: 'flat-cartoon',
+    name: 'Flat Cartoon',
+    desc: 'Bright drawings for lessons and money basics',
+    bestFor: 'School lessons, nature and science basics, saving and budgeting',
+    font: 'Inter (heavy) + Space Grotesk',
+    img: '/home/flat-cartoon.webp',
+    alt: 'Flat Cartoon template preview',
+    swatches: ['#FFF6E5', '#1E2A3A', '#C2410C', '#FFC53D'],
+  },
 ];
 
 export function TemplatesScreen() {

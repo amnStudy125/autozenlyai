@@ -6,6 +6,8 @@ import {
   type EditorSettings,
   LENGTHS,
   MUSIC_MOODS,
+  STYLE_AUTO,
+  STYLE_AUTO_NAME,
   TEMPLATES,
   TONES,
   VOICES,
@@ -115,6 +117,7 @@ export function SettingsScreen() {
                   setSavedMsg(null);
                 }}
               >
+                <option value={STYLE_AUTO}>{STYLE_AUTO_NAME}</option>
                 {TEMPLATES.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
