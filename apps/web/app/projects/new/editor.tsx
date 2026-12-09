@@ -8,6 +8,7 @@ import {
   type EditorSettings,
   LANGUAGES,
   LENGTHS,
+  MASCOT_CHOICES,
   MUSIC_MOODS,
   runSettings,
   STYLE_AUTO,
@@ -468,7 +469,15 @@ export function ProjectEditor() {
         ? (sb.settings.tone as EditorSettings['tone'])
         : prev.tone;
       const language = sb.settings.language ?? 'en';
-      return { lengthSec, templateId, voiceId, musicMood, tone, language };
+      return {
+        lengthSec,
+        templateId,
+        voiceId,
+        musicMood,
+        tone,
+        language,
+        ...(prev.mascot ? { mascot: prev.mascot } : {}),
+      };
     });
   }
 
@@ -744,6 +753,28 @@ export function ProjectEditor() {
                   {TONES.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label
+                className="editor-opt"
+                title="Zeni, the AutoZenly mascot, reacts on title, statement and closing scenes."
+              >
+                <span className="editor-opt-label">Mascot</span>
+                <select
+                  value={settings.mascot ?? 'auto'}
+                  onChange={(e) =>
+                    setSettings((s) => ({
+                      ...s,
+                      mascot: e.target.value as EditorSettings['mascot'],
+                    }))
+                  }
+                >
+                  {MASCOT_CHOICES.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
                     </option>
                   ))}
                 </select>

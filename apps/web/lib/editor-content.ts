@@ -74,6 +74,13 @@ export const LANGUAGES = [
   { id: 'hi', name: 'Hindi' },
 ] as const;
 
+/** Zeni the mascot: "auto" shows it with Flat Cartoon only. */
+export const MASCOT_CHOICES = [
+  { id: 'auto', name: 'Auto (Flat Cartoon)' },
+  { id: 'on', name: 'On' },
+  { id: 'off', name: 'Off' },
+] as const;
+
 export const LENGTHS = [30, 60, 90] as const;
 
 export type LengthSec = (typeof LENGTHS)[number];
@@ -88,6 +95,8 @@ export interface EditorSettings {
   musicMood: (typeof MUSIC_MOODS)[number]['id'];
   /** Unset means English. */
   language?: (typeof LANGUAGES)[number]['id'];
+  /** Unset means "auto": on for Flat Cartoon, off for the other styles. */
+  mascot?: (typeof MASCOT_CHOICES)[number]['id'];
 }
 
 export const DEFAULT_SETTINGS: EditorSettings = {
@@ -136,5 +145,6 @@ export function toSettings(s: EditorSettings): Settings {
     musicMood: s.musicMood,
     captions: true,
     ...(s.language && s.language !== 'en' ? { language: s.language } : {}),
+    ...(s.mascot === 'on' ? { mascot: true } : s.mascot === 'off' ? { mascot: false } : {}),
   };
 }

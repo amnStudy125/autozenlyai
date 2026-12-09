@@ -79,4 +79,16 @@ describe('style picker', () => {
     const picked = sb({ ...base, templateId: 'chalkboard', styleAuto: true });
     expect(alignStyle(picked, { ...base, styleAuto: true }).settings.templateId).toBe('chalkboard');
   });
+
+  it('maps the Mascot menu to the setting, and the server follows the request', () => {
+    expect(toSettings({ ...DEFAULT_SETTINGS }).mascot).toBeUndefined(); // auto
+    expect(toSettings({ ...DEFAULT_SETTINGS, mascot: 'on' }).mascot).toBe(true);
+    expect(toSettings({ ...DEFAULT_SETTINGS, mascot: 'off' }).mascot).toBe(false);
+    expect(sanitizeSettings({ ...DEFAULT_SETTINGS, mascot: 'off' }).mascot).toBe('off');
+    expect(sanitizeSettings({ ...DEFAULT_SETTINGS, mascot: 'loud' }).mascot).toBeUndefined();
+    const base = toSettings({ ...DEFAULT_SETTINGS, templateId: 'flat-cartoon' });
+    const story = sb({ ...base, mascot: true });
+    expect(alignStyle(story, { ...base, mascot: false }).settings.mascot).toBe(false);
+    expect(alignStyle(story, base).settings.mascot).toBeUndefined();
+  });
 });

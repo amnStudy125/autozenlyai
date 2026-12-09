@@ -20,6 +20,8 @@ import { CARTOON_STATEMENT_TYPES, CartoonBackground, CartoonStatement } from './
 import { pickArts } from './cartoon/pick';
 import { loadFonts } from './fonts';
 import { captionTickFrames, TICK_VOLUME } from './kinetic';
+import { Mascot } from './mascot/Mascot';
+import { MASCOT_SCENE_TYPES, pickMood } from './mascot/mood';
 import { drift, exitOpacity, kenBurns } from './motion';
 import { BarChart } from './scenes/BarChart';
 import { BigNumber } from './scenes/BigNumber';
@@ -34,7 +36,7 @@ import { Quote } from './scenes/Quote';
 import { Timeline } from './scenes/Timeline';
 import { TitleCard } from './scenes/TitleCard';
 import type { SceneData, SceneProps } from './scenes/types';
-import { getTemplate, type Template } from './templates';
+import { getTemplate, SAFE, type Template } from './templates';
 import {
   enterStyle,
   exitStyle,
@@ -99,11 +101,14 @@ function SceneView({
   t,
   fadeOut,
   art,
+  mascot,
 }: {
   scene: SceneData;
   t: Template;
   fadeOut: boolean;
   art: ArtName | null;
+  /** Zeni for this scene, or null when it doesn't appear. */
+  mascot: ReactElement | null;
 }) {
   const frame = useCurrentFrame();
   const cartoon = t.cartoon && CARTOON_STATEMENT_TYPES.has(scene.visual.type);
@@ -116,10 +121,14 @@ function SceneView({
       }}
     >
       {cartoon ? (
-        <CartoonStatement scene={scene} t={t} art={art} />
+        <CartoonStatement scene={scene} t={t} art={art} side={mascot} />
       ) : (
         <Component scene={scene} t={t} />
       )}
+      {/* Other styles: Zeni stands in the bottom-right corner, just above the captions. */}
+      {mascot && !cartoon ? (
+        <div style={{ position: 'absolute', right: 40, bottom: SAFE.bottom + 130 }}>{mascot}</div>
+      ) : null}
     </AbsoluteFill>
   );
 }
@@ -213,6 +222,23 @@ export function Explainer(props: ExplainerProps) {
   const t = getTemplate(props.templateId);
   const transitions = planTransitions(props.scenes.map((s) => s.id));
   const withAssets = props.assetBase !== undefined;
+  const allWords = props.captions.flatMap((l) => l.words.map((w) => w.frame)).sort((a, b) => a - b);
+  const mascotFor = (scene: SceneData, index: number): ReactElement | null => {
+    if (!props.mascot || !MASCOT_SCENE_TYPES.has(scene.visual.type)) return null;
+    const end = scene.fromFrame + scene.durationFrames;
+    // Word starts in this scene, on the scene's own clock, so the mouth moves with the voice.
+    const words = allWords
+      .filter((f) => f >= scene.fromFrame && f < end)
+      .map((f) => f - scene.fromFrame);
+    return (
+      <Mascot
+        mood={pickMood(scene, index, props.scenes.length)}
+        size={t.cartoon ? 230 : 220}
+        wordFrames={words}
+        seed={index}
+      />
+    );
+  };
   const arts = t.cartoon
     ? pickArts(props.scenes, (s) => CARTOON_STATEMENT_TYPES.has(s.visual.type))
     : props.scenes.map(() => null);
@@ -241,7 +267,13 @@ export function Explainer(props: ExplainerProps) {
                   fadeOut={!out}
                 />
               ) : null}
-              <SceneView scene={scene} t={t} fadeOut={!out} art={arts[index] ?? null} />
+              <SceneView
+                scene={scene}
+                t={t}
+                fadeOut={!out}
+                art={arts[index] ?? null}
+                mascot={mascotFor(scene, index)}
+              />
             </TransitionLayer>
             {withAssets && scene.audioKey ? (
               <Sequence durationInFrames={scene.durationFrames} layout="none" name="voice">

@@ -29,6 +29,8 @@ export type RenderInput = {
     toFrame: number;
     words: { text: string; frame: number; highlight: boolean }[];
   }[];
+  /** Show Zeni the mascot on title, statement and closing scenes; absent means off. */
+  mascot?: boolean;
   /** Background music, looped under the whole video; absent means no music. */
   music?: MusicBed;
   totalFrames: number;

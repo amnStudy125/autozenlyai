@@ -189,6 +189,14 @@ export function usesPictures(templateId: TemplateId): boolean {
   return !DRAWN_BACKGROUND_TEMPLATES.includes(templateId);
 }
 
+/** Styles that show Zeni the mascot unless it is turned off. */
+export const MASCOT_DEFAULT_TEMPLATES: readonly TemplateId[] = ['flat-cartoon'];
+
+/** Whether the mascot appears: the explicit setting, else on for Flat Cartoon only. */
+export function mascotOn(s: { templateId: TemplateId; mascot?: boolean }): boolean {
+  return s.mascot ?? MASCOT_DEFAULT_TEMPLATES.includes(s.templateId);
+}
+
 export const Settings = z.object({
   lengthSec: z.union([z.literal(30), z.literal(60), z.literal(90)]),
   tone: z.enum(['simple', 'professional', 'fun']),
@@ -199,6 +207,8 @@ export const Settings = z.object({
    * only a placeholder). It stays true on the storyboard to show the style was picked for you.
    */
   styleAuto: z.boolean().optional(),
+  /** Zeni the mascot on or off; unset means on for Flat Cartoon only. */
+  mascot: z.boolean().optional(),
   voiceId: z.string().min(1),
   voiceModel: z.string().min(1),
   voiceSpeed: z.number().min(0.8).max(1.2),

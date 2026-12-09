@@ -2,6 +2,7 @@ import { Composition } from 'remotion';
 import { ArtSheet } from './cartoon/ArtSheet';
 import { Explainer, type ExplainerProps } from './Explainer';
 import { GALLERY, GALLERY_STRESS, GALLERY_TEXT } from './gallery';
+import { MascotSheet } from './mascot/MascotSheet';
 import { SAMPLE } from './sample';
 
 export function Root() {
@@ -41,6 +42,14 @@ export function Root() {
       <Composition
         id="ArtSheet"
         component={ArtSheet}
+        width={1080}
+        height={1920}
+        fps={30}
+        durationInFrames={90}
+      />
+      <Composition
+        id="MascotSheet"
+        component={MascotSheet}
         width={1080}
         height={1920}
         fps={30}

@@ -75,3 +75,13 @@ describe('style choice ("Let AI choose")', () => {
     expect(sb.settings.styleAuto).toBeUndefined();
   });
 });
+
+describe('mascot setting', () => {
+  it('is on for Flat Cartoon unless turned off, and off for the others unless turned on', async () => {
+    const { mascotOn } = await import('@autozenly/core');
+    expect(mascotOn({ templateId: 'flat-cartoon' })).toBe(true);
+    expect(mascotOn({ templateId: 'flat-cartoon', mascot: false })).toBe(false);
+    expect(mascotOn({ templateId: 'bold-dark' })).toBe(false);
+    expect(mascotOn({ templateId: 'bold-dark', mascot: true })).toBe(true);
+  });
+});

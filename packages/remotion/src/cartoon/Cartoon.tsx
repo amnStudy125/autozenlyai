@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { AbsoluteFill, interpolate, useCurrentFrame } from 'remotion';
 import { enter } from '../motion';
 import { SceneFrame } from '../scenes/SceneFrame';
@@ -147,14 +148,29 @@ export function Illustration({
  * The Flat Cartoon layout for statement-style scenes (title, big statement, quote, closing): a
  * big illustration with the headline under it, above the captions.
  */
-export function CartoonStatement({ scene, t, art }: SceneProps & { art?: ArtName | null }) {
+export function CartoonStatement({
+  scene,
+  t,
+  art,
+  side,
+}: SceneProps & { art?: ArtName | null; side?: ReactNode }) {
   const frame = useCurrentFrame();
   const lines = (scene.visual.text ?? []).slice(0, 2);
   const size = fitSize(lines, 92, 1080 - SAFE.side * 2, t.displayCharWidth);
   return (
     <SceneFrame bottom={680} align="center" style={{ textAlign: 'center' }}>
-      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 36 }}>
-        <Illustration name={art ?? pickArt(scene)} size={480} />
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'flex-end',
+          gap: 8,
+          marginBottom: 36,
+        }}
+      >
+        {/* With the mascot beside it, the illustration shrinks a little to make room. */}
+        <Illustration name={art ?? pickArt(scene)} size={side ? 430 : 480} />
+        {side}
       </div>
       {lines.map((line, i) => (
         <div

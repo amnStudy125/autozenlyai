@@ -1,6 +1,7 @@
 import {
   FPS,
   MUSIC_DEFAULTS,
+  mascotOn,
   msToFrame,
   narrationTokens,
   type RenderInput,
@@ -127,6 +128,7 @@ export function compose(
     width: 1080,
     height: 1920,
     templateId: sb.settings.templateId,
+    ...(mascotOn(sb.settings) ? { mascot: true } : {}),
     scenes,
     captions,
     ...(opts.music

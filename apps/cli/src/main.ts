@@ -34,6 +34,7 @@ type SettingsOpts = {
   music?: string;
   model?: string;
   language?: string;
+  mascot?: string;
 };
 
 function withSettings(cmd: Command): Command {
@@ -63,6 +64,12 @@ function withSettings(cmd: Command): Command {
         '--language <lang>',
         'video language (hinglish = Roman Hindi with English)',
       ).choices(['en', 'hi', 'hinglish']),
+    )
+    .addOption(
+      new Option(
+        '--mascot <on|off>',
+        'show Zeni the mascot (default: on for flat-cartoon, off for the others)',
+      ).choices(['on', 'off']),
     );
 }
 
@@ -86,6 +93,7 @@ function buildSettings(o: SettingsOpts, envModel: string): Settings {
     ...(o.music && { musicMood: o.music }),
     ...(o.model && { voiceModel: o.model }),
     ...(o.language && o.language !== 'en' && { language: o.language }),
+    ...(o.mascot && { mascot: o.mascot === 'on' }),
   });
 }
 

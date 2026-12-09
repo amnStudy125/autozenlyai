@@ -233,12 +233,15 @@ export function writeProject(req: StartInput): {
  * The run's style is the one in the request settings (the user's latest pick), so the rendered
  * style and the picture step always agree: a Flat Cartoon request makes no pictures even when
  * the storyboard sent with it named another style. Under "Let AI choose" the storyboard keeps
- * the planner's pick.
+ * the planner's pick. The mascot choice follows the request too.
  */
 export function alignStyle(storyboard: Storyboard, settings: Settings): Storyboard {
-  if (settings.styleAuto) return storyboard;
-  const { styleAuto: _auto, ...rest } = storyboard.settings;
-  return { ...storyboard, settings: { ...rest, templateId: settings.templateId } };
+  // The mascot choice also follows the request (unset = on for Flat Cartoon only).
+  const { mascot: _m, ...base } = storyboard.settings;
+  const mascot = settings.mascot === undefined ? {} : { mascot: settings.mascot };
+  if (settings.styleAuto) return { ...storyboard, settings: { ...base, ...mascot } };
+  const { styleAuto: _auto, ...rest } = base;
+  return { ...storyboard, settings: { ...rest, ...mascot, templateId: settings.templateId } };
 }
 
 /**

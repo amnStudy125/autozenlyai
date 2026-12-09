@@ -3,6 +3,7 @@ import {
   type EditorSettings,
   LANGUAGES,
   LENGTHS,
+  MASCOT_CHOICES,
   MUSIC_MOODS,
   STYLE_AUTO,
   TEMPLATES,
@@ -35,7 +36,18 @@ export function sanitizeSettings(raw: unknown, fallback = DEFAULT_SETTINGS): Edi
   const language = LANGUAGES.some((l) => l.id === r.language)
     ? (r.language as EditorSettings['language'])
     : fallback.language;
-  return { lengthSec, templateId, voiceId, musicMood, tone, ...(language ? { language } : {}) };
+  const mascot = MASCOT_CHOICES.some((m) => m.id === r.mascot)
+    ? (r.mascot as EditorSettings['mascot'])
+    : fallback.mascot;
+  return {
+    lengthSec,
+    templateId,
+    voiceId,
+    musicMood,
+    tone,
+    ...(language ? { language } : {}),
+    ...(mascot ? { mascot } : {}),
+  };
 }
 
 export function loadPreferences(): EditorSettings {

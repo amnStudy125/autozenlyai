@@ -50,6 +50,18 @@ function timings(s: Storyboard): Map<string, SceneTiming> {
 }
 
 describe('compose', () => {
+  it('turns the mascot on for Flat Cartoon, or when asked, and leaves it off otherwise', () => {
+    const with_ = (extra: Partial<Storyboard['settings']>) => {
+      const s = sb();
+      s.settings = { ...s.settings, ...extra };
+      return compose(s, timings(s)).mascot;
+    };
+    expect(with_({ templateId: 'flat-cartoon' })).toBe(true);
+    expect(with_({ templateId: 'flat-cartoon', mascot: false })).toBeUndefined();
+    expect(with_({ templateId: 'clean-light' })).toBeUndefined();
+    expect(with_({ templateId: 'clean-light', mascot: true })).toBe(true);
+  });
+
   it('lays scenes end to end with a 300 ms tail', () => {
     const ri = compose(sb(), timings(sb()));
     expect(ri.scenes[0]).toMatchObject({ fromFrame: 0, durationFrames: 69 }); // (2000+300)·30/1000
