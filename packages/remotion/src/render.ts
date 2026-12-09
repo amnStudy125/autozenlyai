@@ -13,9 +13,12 @@ import {
   renderStill,
   selectComposition,
 } from '@remotion/renderer';
+import { SFX_FILES } from './transitions';
 
 const SRC_DIR = dirname(fileURLToPath(import.meta.url));
 const ENTRY = join(SRC_DIR, 'entry.ts');
+/** The package folder, which holds the transition sound effects under sfx/. */
+const PACKAGE_DIR = join(SRC_DIR, '..');
 
 /** Hash of the template and scene component sources, so editing them invalidates old renders. */
 function sourceHash(): string {
@@ -111,6 +114,13 @@ export class LocalRenderer implements Renderer {
       const dest = join(serveUrl, 'public', assetBase, key);
       await mkdir(dirname(dest), { recursive: true });
       await copyFile(join(this.opts.projectRoot, key), dest);
+    }
+
+    // The transition sound effects, at the paths the composition plays them from.
+    for (const file of Object.values(SFX_FILES)) {
+      const dest = join(serveUrl, 'public', file);
+      await mkdir(dirname(dest), { recursive: true });
+      await copyFile(join(PACKAGE_DIR, file), dest);
     }
 
     const inputProps = { ...input, assetBase };

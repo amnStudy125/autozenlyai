@@ -4,10 +4,10 @@
 
 ## Now
 
-- **Last updated:** 2026-12-06
+- **Last updated:** 2026-12-09
 - **Current phase:** Phase 3, Production on GCP (`autozenly-dev`, `us-central1`) + MongoDB Atlas (free tier)
 - **Direction (Aman, 2026-11-30):** run everything on localhost with live AI APIs; no cloud deploy yet. Plan: `/mnt/project-files/plans/local-live-plan.md` (6 steps)
-- **In progress:** plan steps 1.4–1.6 on `feat/google-signin`: Google-only sign-in (Auth.js v5, JWT sessions), private-beta allow-list (`AUTOZENLY_ALLOWED_EMAILS`; others see `/waitlist`), dashboard, editor and project/plan/revise/live/settings APIs need a signed-in allowed user (401 JSON / redirect to `/signin`), projects belong to their owner, live runs need sign-in instead of localhost (cap, estimate, confirm and CSRF guard kept) with 5 live videos per user per day (`AUTOZENLY_MAX_LIVE_VIDEOS_PER_DAY`, 429). Review fixes: live script writing (plan + revise) is capped per user per day in MongoDB (`AUTOZENLY_MAX_PLANS_PER_DAY`, default 20, 429; replaces the global `AUTOZENLY_MAX_LLM_CALLS`); without a database, both limits refuse live requests on Vercel or in production (503 `LIVE_LIMIT_UNAVAILABLE` / `PLAN_LIMIT_UNAVAILABLE`) and use memory only in local dev. Known: a live run that fails after it started still uses its daily slot (slots are given back only when the run could not be started). Needs code review and manual testing; Aman to create the Google OAuth client. Earlier: local-live step 5 (worker runs the videos)
+- **In progress:** Phase 2 step S1 (video quality) on `feat/transitions-sfx`: 7 scene transitions in the renderer (push, slide, wipe, zoom, iris, blur, diagonal; 0.4 s, chosen per storyboard so they are the same every render and never repeat back to back) and a sound effect on every scene change (whoosh, swish or pop, at 0.28 volume under the voice). Voice and captions keep their timing: the next scene comes in over the end of the previous one. The sounds are synthesised in the repo (`packages/remotion/src/sfx-synth.ts`, `pnpm --filter @autozenly/remotion sfx`), no library files, see `packages/remotion/sfx/CREDITS.md`. Offline before/after videos for 3 topics made. Needs code review. Earlier: Google sign-in and daily limits merged (6 Dec); first live cloud video made (8 Dec)
 - **Next step:** step 6, Aman runs 3 live test videos on his Mac (needs Docker Desktop and his keys in .env)
 
 ## Open PRs (base `dev`)

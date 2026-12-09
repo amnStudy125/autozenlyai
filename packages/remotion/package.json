@@ -10,7 +10,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "studio": "remotion studio src/entry.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sfx": "tsx scripts/make-sfx.ts"
   },
   "dependencies": {
     "@autozenly/core": "workspace:*",
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@types/node": "22.20.5",
     "@types/react": "19.3.0",
-    "vitest": "5.1.1"
+    "vitest": "5.1.1",
+    "tsx": "4.23.15"
   }
 }

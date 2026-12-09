@@ -2,7 +2,7 @@ import type { RenderInput, VisualType } from '@autozenly/core';
 // The music maths has no Node dependencies, so the browser bundle imports it directly.
 import { crossfadeGain, type MusicBed, musicPlays, musicVolume } from '@autozenly/core/music';
 import { getAudioDurationInSeconds } from '@remotion/media-utils';
-import { type ReactElement, useEffect, useRef, useState } from 'react';
+import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   AbsoluteFill,
   Audio,
@@ -31,6 +31,17 @@ import { Timeline } from './scenes/Timeline';
 import { TitleCard } from './scenes/TitleCard';
 import type { SceneData, SceneProps } from './scenes/types';
 import { getTemplate, type Template } from './templates';
+import {
+  enterStyle,
+  exitStyle,
+  planTransitions,
+  SFX_FILES,
+  SFX_LEAD_FRAMES,
+  SFX_VOLUME,
+  TRANSITION_FRAMES,
+  TRANSITION_SFX,
+  type TransitionKind,
+} from './transitions';
 
 export type ExplainerProps = RenderInput & {
   /** Folder under public/ holding this project's audio and pictures (set by the renderer). */
@@ -60,15 +71,17 @@ function Background({
   scene,
   index,
   t,
+  fadeOut,
 }: {
   src: string;
   scene: SceneData;
   index: number;
   t: Template;
+  fadeOut: boolean;
 }) {
   const frame = useCurrentFrame();
   return (
-    <AbsoluteFill style={{ opacity: exitOpacity(frame, scene.durationFrames) }}>
+    <AbsoluteFill style={{ opacity: fadeOut ? exitOpacity(frame, scene.durationFrames) : 1 }}>
       <AbsoluteFill style={{ transform: kenBurns(frame, scene.durationFrames, index) }}>
         <Img src={src} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
       </AbsoluteFill>
@@ -77,19 +90,47 @@ function Background({
   );
 }
 
-function SceneView({ scene, t }: { scene: SceneData; t: Template }) {
+function SceneView({ scene, t, fadeOut }: { scene: SceneData; t: Template; fadeOut: boolean }) {
   const frame = useCurrentFrame();
   const Component = COMPONENTS[scene.visual.type] ?? BigStatement;
   return (
     <AbsoluteFill
       style={{
-        opacity: exitOpacity(frame, scene.durationFrames),
+        opacity: fadeOut ? exitOpacity(frame, scene.durationFrames) : 1,
         transform: drift(frame, scene.durationFrames),
       }}
     >
       <Component scene={scene} t={t} />
     </AbsoluteFill>
   );
+}
+
+/**
+ * One scene's picture layer, moved by its transitions: the way in over its first frames, and the
+ * way out (after its own end) while the next scene comes in on top. It has the template's
+ * background, so the scene underneath only shows where the transition reveals it.
+ */
+function TransitionLayer({
+  into,
+  out,
+  durationFrames,
+  t,
+  children,
+}: {
+  into: TransitionKind | null;
+  out: TransitionKind | null;
+  durationFrames: number;
+  t: Template;
+  children: ReactNode;
+}) {
+  const frame = useCurrentFrame();
+  const style =
+    into && frame < TRANSITION_FRAMES
+      ? enterStyle(into, frame / TRANSITION_FRAMES)
+      : out && frame >= durationFrames
+        ? exitStyle(out, (frame - durationFrames) / TRANSITION_FRAMES)
+        : {};
+  return <AbsoluteFill style={{ background: t.surface, ...style }}>{children}</AbsoluteFill>;
 }
 
 /** The track's length in frames, read in the browser before the first frame renders; 0 if unknown. */
@@ -151,31 +192,61 @@ function Music({ bed, src, total }: { bed: MusicBed; src: string; total: number 
 
 export function Explainer(props: ExplainerProps) {
   const t = getTemplate(props.templateId);
+  const transitions = planTransitions(props.scenes.map((s) => s.id));
+  const withAssets = props.assetBase !== undefined;
   return (
     <AbsoluteFill style={{ background: t.surface }}>
-      {props.scenes.map((scene, index) => (
-        <Sequence
-          key={scene.id}
-          from={scene.fromFrame}
-          durationInFrames={scene.durationFrames}
-          name={`${scene.id} · ${scene.visual.type}`}
-        >
-          {props.assetBase !== undefined && scene.imageKey ? (
-            <Background
-              src={staticFile(`${props.assetBase}/${scene.imageKey}`)}
-              scene={scene}
-              index={index}
-              t={t}
-            />
-          ) : null}
-          <SceneView scene={scene} t={t} />
-          {props.assetBase !== undefined && scene.audioKey ? (
-            <Audio src={staticFile(`${props.assetBase}/${scene.audioKey}`)} />
-          ) : null}
-        </Sequence>
-      ))}
+      {props.scenes.map((scene, index) => {
+        const into = transitions[index] ?? null;
+        const out = transitions[index + 1] ?? null;
+        return (
+          <Sequence
+            key={scene.id}
+            from={scene.fromFrame}
+            // With a transition out, the scene stays on screen under the next one while it enters.
+            durationInFrames={scene.durationFrames + (out ? TRANSITION_FRAMES : 0)}
+            name={`${scene.id} · ${scene.visual.type}${into ? ` · ${into}` : ''}`}
+          >
+            <TransitionLayer into={into} out={out} durationFrames={scene.durationFrames} t={t}>
+              {withAssets && scene.imageKey ? (
+                <Background
+                  src={staticFile(`${props.assetBase}/${scene.imageKey}`)}
+                  scene={scene}
+                  index={index}
+                  t={t}
+                  fadeOut={!out}
+                />
+              ) : null}
+              <SceneView scene={scene} t={t} fadeOut={!out} />
+            </TransitionLayer>
+            {withAssets && scene.audioKey ? (
+              <Sequence durationInFrames={scene.durationFrames} layout="none" name="voice">
+                <Audio src={staticFile(`${props.assetBase}/${scene.audioKey}`)} />
+              </Sequence>
+            ) : null}
+          </Sequence>
+        );
+      })}
+      {withAssets
+        ? props.scenes.map((scene, index) => {
+            const kind = transitions[index];
+            if (!kind) return null;
+            const sfx = TRANSITION_SFX[kind];
+            return (
+              <Sequence
+                key={`sfx-${scene.id}`}
+                from={Math.max(0, scene.fromFrame - SFX_LEAD_FRAMES[sfx])}
+                durationInFrames={Math.round(props.fps)}
+                layout="none"
+                name={`sfx ${sfx}`}
+              >
+                <Audio src={staticFile(SFX_FILES[sfx])} volume={SFX_VOLUME} />
+              </Sequence>
+            );
+          })
+        : null}
       <Captions lines={props.captions} t={t} />
-      {props.assetBase !== undefined && props.music ? (
+      {withAssets && props.music ? (
         <Music
           bed={props.music}
           src={staticFile(`${props.assetBase}/${props.music.trackKey}`)}
