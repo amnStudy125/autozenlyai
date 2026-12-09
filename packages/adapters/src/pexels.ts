@@ -2,6 +2,24 @@ import { type ImageGen, type ImageResult, StepError } from '@autozenly/core';
 import { httpError } from './http';
 
 const API = 'https://api.pexels.com/v1/search';
+/** Photo files are only fetched from Pexels' own image host, over https. */
+const IMAGE_HOST = 'images.pexels.com';
+/** Biggest photo file accepted (portrait-sized Pexels files are well under 1 MB). */
+export const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
+
+/** True for an https URL on images.pexels.com. */
+export function isPexelsImageUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && u.hostname === IMAGE_HOST;
+  } catch {
+    return false;
+  }
+}
+
+function tooBig(id: number): StepError {
+  return new StepError('PEXELS_TOO_BIG', `Pexels photo ${id} is over 15 MB`, false);
+}
 
 type PexelsPhoto = {
   id: number;
@@ -51,9 +69,18 @@ export class PexelsStock implements ImageGen {
     if (!photo) throw new StepError('PEXELS_NO_RESULTS', `no Pexels photo for "${q}"`, false);
     const src = photo.src.portrait ?? photo.src.large2x ?? photo.src.large ?? photo.src.original;
     if (!src) throw new StepError('PEXELS_NO_FILE', `Pexels photo ${photo.id} has no file`, false);
+    if (!isPexelsImageUrl(src)) {
+      throw new StepError(
+        'PEXELS_BAD_URL',
+        `Pexels photo ${photo.id} is not on ${IMAGE_HOST}`,
+        false,
+      );
+    }
     const file = await this.fetchFn(src, opts.signal ? { signal: opts.signal } : {});
     if (!file.ok) throw await httpError('pexels', file);
+    if (Number(file.headers.get('content-length') ?? 0) > MAX_PHOTO_BYTES) throw tooBig(photo.id);
     const image = new Uint8Array(await file.arrayBuffer());
+    if (image.byteLength > MAX_PHOTO_BYTES) throw tooBig(photo.id);
     const type = file.headers.get('content-type') ?? '';
     const format: ImageResult['format'] = type.includes('png')
       ? 'png'

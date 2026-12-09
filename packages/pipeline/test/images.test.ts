@@ -111,6 +111,9 @@ describe('images step', () => {
     expect(ai.calls()).toBe(0);
     expect(inputs[0]?.scenes.every((s) => !s.imageKey)).toBe(true);
     expect(lines.some((l) => l.includes('placeholder cards'))).toBe(true);
+    // One clear line, not a second one about plain backgrounds.
+    expect(lines.filter((l) => l.includes('placeholder cards'))).toHaveLength(1);
+    expect(lines.some((l) => l.includes('plain backgrounds'))).toBe(false);
   });
 
   it('makes no pictures for Flat Cartoon, which draws its own backgrounds', async () => {

@@ -18,7 +18,7 @@ import { Captions } from './Captions';
 import type { ArtName } from './cartoon/art';
 import { CARTOON_STATEMENT_TYPES, CartoonBackground, CartoonStatement } from './cartoon/Cartoon';
 import { pickArts } from './cartoon/pick';
-import { DOC_STATEMENT_TYPES, DocPaper, DocStatement } from './documentary/Doc';
+import { DOC_MASCOT_SIZE, DOC_STATEMENT_TYPES, DocPaper, DocStatement } from './documentary/Doc';
 import { loadFonts } from './fonts';
 import { captionTickFrames, TICK_VOLUME } from './kinetic';
 import { MASCOT_CORNER, Mascot } from './mascot/Mascot';
@@ -134,6 +134,7 @@ function SceneView({
           scene={scene}
           t={t}
           variant={index}
+          side={mascot}
           {...(photo ? { photo } : {})}
           {...(scene.imageCredit ? { credit: scene.imageCredit } : {})}
         />
@@ -141,7 +142,7 @@ function SceneView({
         <Component scene={scene} t={t} />
       )}
       {/* Other styles: Zeni stands in the bottom-left corner, clear of the captions. */}
-      {mascot && !cartoon ? (
+      {mascot && !cartoon && !doc ? (
         <div style={{ position: 'absolute', ...MASCOT_CORNER }}>{mascot}</div>
       ) : null}
     </AbsoluteFill>
@@ -248,7 +249,7 @@ export function Explainer(props: ExplainerProps) {
     return (
       <Mascot
         mood={pickMood(scene, index, props.scenes.length)}
-        size={t.cartoon ? 230 : 220}
+        size={t.cartoon ? 230 : t.documentary ? DOC_MASCOT_SIZE : 220}
         wordFrames={words}
         seed={index}
       />

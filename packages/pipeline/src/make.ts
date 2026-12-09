@@ -363,11 +363,14 @@ async function makeSteps(
     });
     const cached = map.size - made - fromFolder;
     const source = gen ? ` (${gen.modelId})` : '';
+    const placeholders = pictureFrom === 'stock' && !gen;
     progress(
       'images',
       map.size || failed.length
         ? `${fromFolder} from pictures/, ${made} made, ${cached} cached, ${failed.length} failed${source}`
-        : 'no pictures/ folder and no image source set, using plain backgrounds',
+        : placeholders
+          ? 'no stock-photo source (add PEXELS_API_KEY in .env), drawing placeholder cards'
+          : 'no pictures/ folder and no image source set, using plain backgrounds',
     );
     const warnings: string[] = [];
     if (invalid.length) {
@@ -384,8 +387,11 @@ async function makeSteps(
       creditList.sort((x, y) => x.sceneId.localeCompare(y.sceneId));
       await writeJson(ctx, FILES.photoCredits, creditList);
     }
-    if (pictureFrom === 'stock' && !gen && map.size < storyboard.scenes.length) {
-      progress('images', 'no stock-photo source (add PEXELS_API_KEY), drawing placeholder cards');
+    if (placeholders && map.size && map.size < storyboard.scenes.length) {
+      progress(
+        'images',
+        'no stock-photo source (add PEXELS_API_KEY in .env), other scenes get placeholder cards',
+      );
     }
     for (const w of warnings) progress('images', `warning: ${w}`);
     return { value: map, outputs: [...map.values()], warnings };

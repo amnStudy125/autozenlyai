@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { AbsoluteFill, Img, useCurrentFrame } from 'remotion';
 import { fitSize } from '../scenes/Text';
 import type { SceneProps } from '../scenes/types';
@@ -17,6 +18,32 @@ export const DOC_STATEMENT_TYPES: ReadonlySet<string> = new Set([
   'quote',
   'closing_cta',
 ]);
+
+type Box = { x: number; y: number; w: number; h: number };
+
+/** Zeni's size in the Documentary layout (the Mascot box is size × 1.1 tall). */
+export const DOC_MASCOT_SIZE = 220;
+/** Where Instagram Reels and Shorts draw their like/comment/share column (right edge, lower half). */
+export const REELS_BUTTONS: Box = { x: 930, y: 1000, w: 150, h: 700 };
+
+/**
+ * The Documentary statement layout. Without Zeni the photo card is centred; with Zeni the card
+ * narrows and moves left, and Zeni stands beside it at the card's bottom-right, above the text
+ * block, so Zeni never covers the title bar, headline, circle or captions, nor sits under the
+ * Reels buttons.
+ */
+export function docLayout(withMascot: boolean): { card: Box; text: Box; mascot: Box | null } {
+  const top = SAFE.top + 10;
+  const text: Box = { x: SAFE.side, y: SAFE.top + 790, w: 1080 - SAFE.side * 2, h: 400 };
+  if (!withMascot) return { card: { x: 150, y: top, w: 780, h: 720 }, text, mascot: null };
+  const card: Box = { x: 60, y: top, w: 660, h: 720 };
+  const mh = Math.round(DOC_MASCOT_SIZE * 1.1);
+  return {
+    card,
+    text,
+    mascot: { x: card.x + card.w + 30, y: card.y + card.h - mh, w: DOC_MASCOT_SIZE, h: mh },
+  };
+}
 
 const INK = '#221E1A';
 const RED = '#B23A2E';
@@ -172,6 +199,8 @@ export function PhotoCard({
   place,
   durationFrames,
   variant,
+  width = 780,
+  height = 720,
 }: {
   src?: string;
   credit?: string;
@@ -179,6 +208,8 @@ export function PhotoCard({
   place: string | null;
   durationFrames: number;
   variant: number;
+  width?: number;
+  height?: number;
 }) {
   const frame = useCurrentFrame();
   const enter = easeOut(frame / 16);
@@ -186,8 +217,9 @@ export function PhotoCard({
   return (
     <div
       style={{
-        width: 780,
-        height: 720,
+        width,
+        height,
+        boxSizing: 'border-box',
         padding: 18,
         background: '#FFFDF8',
         boxShadow: '0 22px 50px rgba(34,30,26,0.30), 0 2px 0 rgba(34,30,26,0.08)',
@@ -381,7 +413,9 @@ export function DocStatement({
   photo,
   credit,
   variant,
-}: SceneProps & { photo?: string; credit?: string; variant: number }) {
+  side,
+}: SceneProps & { photo?: string; credit?: string; variant: number; side?: ReactNode }) {
+  const box = docLayout(Boolean(side));
   const frame = useCurrentFrame();
   const lines = (scene.visual.text ?? []).slice(0, 2);
   const all = lines.join(' ');
@@ -450,16 +484,7 @@ export function DocStatement({
   );
   return (
     <AbsoluteFill>
-      <div
-        style={{
-          position: 'absolute',
-          top: SAFE.top + 10,
-          left: 0,
-          right: 0,
-          display: 'flex',
-          justifyContent: 'center',
-        }}
-      >
+      <div style={{ position: 'absolute', left: box.card.x, top: box.card.y }}>
         <PhotoCard
           {...(photo ? { src: photo } : {})}
           {...(credit ? { credit } : {})}
@@ -467,14 +492,19 @@ export function DocStatement({
           place={place}
           durationFrames={scene.durationFrames}
           variant={variant}
+          width={box.card.w}
+          height={box.card.h}
         />
       </div>
+      {side && box.mascot ? (
+        <div style={{ position: 'absolute', left: box.mascot.x, top: box.mascot.y }}>{side}</div>
+      ) : null}
       <div
         style={{
           position: 'absolute',
-          top: SAFE.top + 790,
-          left: SAFE.side,
-          right: SAFE.side,
+          top: box.text.y,
+          left: box.text.x,
+          width: box.text.w,
           textAlign: kind === 'title_card' ? 'left' : 'center',
         }}
       >

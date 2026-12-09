@@ -34,7 +34,7 @@ const STOP = new Set(
  * on-screen text, else its narration): the first few meaningful words.
  */
 export function stockQuery(scene: Scene): string {
-  const source = scene.imagePrompt ?? [...(scene.visual.text ?? [])].join(' ') ?? scene.narration;
+  const source = scene.imagePrompt ?? (scene.visual.text ?? []).join(' ');
   const words = (source || scene.narration)
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s-]/gu, ' ')

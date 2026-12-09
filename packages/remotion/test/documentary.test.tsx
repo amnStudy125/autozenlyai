@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { drawOn, typed } from '../src/documentary/Doc';
+import { CAPTION_BOTTOM, CAPTION_MAX_HEIGHT } from '../src/Captions';
+import { docLayout, drawOn, REELS_BUTTONS, typed } from '../src/documentary/Doc';
 import { placeIn } from '../src/documentary/places';
 import { getTemplate, TEMPLATE_IDS } from '../src/templates';
 
@@ -38,5 +39,28 @@ describe('Documentary style', () => {
     const svg = renderToStaticMarkup(<DrawnUnderline width={500} progress={0.5} />);
     expect(svg).toContain('<path');
     expect(svg).not.toContain('NaN');
+  });
+
+  it('puts Zeni beside the photo card, clear of the text, captions and Reels buttons', () => {
+    type B = { x: number; y: number; w: number; h: number };
+    const overlaps = (a: B, b: B) =>
+      a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    const captions: B = {
+      x: 0,
+      y: 1920 - CAPTION_BOTTOM - CAPTION_MAX_HEIGHT,
+      w: 1080,
+      h: CAPTION_MAX_HEIGHT,
+    };
+    expect(docLayout(false).mascot).toBeNull();
+    const { card, text, mascot } = docLayout(true);
+    if (!mascot) throw new Error('no mascot box');
+    for (const other of [card, text, captions, REELS_BUTTONS]) {
+      expect(overlaps(mascot, other)).toBe(false);
+    }
+    // Everything stays on screen.
+    expect(mascot.x + mascot.w).toBeLessThanOrEqual(1080);
+    expect(card.x).toBeGreaterThanOrEqual(0);
+    // The text block starts below the card and Zeni.
+    expect(text.y).toBeGreaterThanOrEqual(Math.max(card.y + card.h, mascot.y + mascot.h));
   });
 });

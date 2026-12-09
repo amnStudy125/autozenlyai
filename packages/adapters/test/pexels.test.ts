@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PexelsStock } from '../src/pexels';
+import { isPexelsImageUrl, PexelsStock } from '../src/pexels';
 
 function fakeFetch(photos: unknown[], calls: { url: string; auth?: string }[] = []) {
   return (async (input: string | URL, init?: RequestInit) => {
@@ -59,5 +59,26 @@ describe('PexelsStock', () => {
     await expect(refused.generate('tea', { aspectRatio: '9:16' })).rejects.toMatchObject({
       code: 'PEXELS_HTTP_401',
     });
+  });
+
+  it('only downloads https files from images.pexels.com, up to 15 MB', async () => {
+    const off = { ...photo(3, 900, 1600), src: { portrait: 'http://evil.test/x.jpg' } };
+    const bad = new PexelsStock({ apiKey: 'k', fetchFn: fakeFetch([off]) });
+    await expect(bad.generate('tea', { aspectRatio: '9:16' })).rejects.toMatchObject({
+      code: 'PEXELS_BAD_URL',
+    });
+    const huge = (async (input: string | URL) =>
+      String(input).startsWith('https://api.pexels.com/')
+        ? new Response(JSON.stringify({ photos: [photo(4, 900, 1600)] }), { status: 200 })
+        : new Response('x', {
+            status: 200,
+            headers: { 'content-length': String(16 * 1024 * 1024) },
+          })) as typeof fetch;
+    const big = new PexelsStock({ apiKey: 'k', fetchFn: huge });
+    await expect(big.generate('tea', { aspectRatio: '9:16' })).rejects.toMatchObject({
+      code: 'PEXELS_TOO_BIG',
+    });
+    expect(isPexelsImageUrl('https://images.pexels.com/a.jpg')).toBe(true);
+    expect(isPexelsImageUrl('https://images.pexels.com.evil.test/a.jpg')).toBe(false);
   });
 });
