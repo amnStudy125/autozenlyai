@@ -28,7 +28,20 @@ export type LiveStatus = {
   missing: string[];
   maxVoiceChars: number;
   voiceModel: string;
+  /**
+   * Who speaks a live run: the free Kokoro voice (local runs, the CLI default) or ElevenLabs
+   * (the cloud worker, or AUTOZENLY_VOICE_PROVIDER=elevenlabs).
+   */
+  voiceProvider: 'kokoro' | 'elevenlabs';
 };
+
+/** Mirrors the CLI: an explicit setting wins; hosted runs go to the worker, which uses ElevenLabs. */
+export function voiceProvider(env: Env): 'kokoro' | 'elevenlabs' {
+  const named = env.AUTOZENLY_VOICE_PROVIDER?.trim().toLowerCase();
+  if (named === 'kokoro' || named === 'elevenlabs') return named;
+  const hosted = Boolean(env.VERCEL) || env.AUTOZENLY_RUNNER?.trim().toLowerCase() === 'worker';
+  return hosted ? 'elevenlabs' : 'kokoro';
+}
 
 export function liveStatus(env: Env = process.env): LiveStatus {
   const requested = env.AUTOZENLY_LIVE === '1';
@@ -50,6 +63,7 @@ export function liveStatus(env: Env = process.env): LiveStatus {
     missing,
     maxVoiceChars: Number.isFinite(cap) && cap > 0 ? Math.floor(cap) : DEFAULT_MAX_VOICE_CHARS,
     voiceModel: env.ELEVENLABS_MODEL?.trim() || DEFAULT_ELEVEN_MODEL,
+    voiceProvider: voiceProvider(env),
   };
 }
 
@@ -92,7 +106,9 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 /** One line for the editor: what a live run will spend, and whether it is over the cap. */
 export function estimateText(estimate: RunEstimate, status: LiveStatus): string {
   const parts = [
-    `about ${estimate.voiceCredits} ElevenLabs credits (${estimate.voiceChars} characters)`,
+    status.voiceProvider === 'kokoro'
+      ? `the free Kokoro voice, no voice credits (${estimate.voiceChars} characters)`
+      : `about ${estimate.voiceCredits} ElevenLabs credits (${estimate.voiceChars} characters)`,
   ];
   if (status.services.timing) parts.push(`about ${estimate.timingSeconds} s of Deepgram`);
   const over =
