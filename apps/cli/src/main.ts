@@ -41,7 +41,14 @@ function withSettings(cmd: Command): Command {
     .addOption(new Option('--length <sec>', 'video length').choices(['30', '60', '90']))
     .addOption(new Option('--tone <tone>').choices(['simple', 'professional', 'fun']))
     .addOption(new Option('--level <level>').choices(['beginner', 'intermediate']))
-    .addOption(new Option('--template <id>').choices(['clean-light', 'bold-dark', 'chalkboard']))
+    .addOption(
+      new Option('--template <id>').choices([
+        'clean-light',
+        'bold-dark',
+        'chalkboard',
+        'flat-cartoon',
+      ]),
+    )
     .option('--voice <name>', 'ElevenLabs voice name or id')
     .addOption(
       new Option('--music <mood>').choices(['calm', 'upbeat', 'inspiring', 'tech', 'none']),

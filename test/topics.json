@@ -135,7 +135,7 @@
     {
       "id": "budget-rule",
       "topic": "The 50/30/20 budgeting rule",
-      "settings": { "lengthSec": 60, "templateId": "bold-dark", "tone": "professional" }
+      "settings": { "lengthSec": 60, "templateId": "flat-cartoon", "tone": "professional" }
     },
     {
       "id": "antibiotics",

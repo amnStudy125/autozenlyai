@@ -1,4 +1,5 @@
 import { Composition } from 'remotion';
+import { ArtSheet } from './cartoon/ArtSheet';
 import { Explainer, type ExplainerProps } from './Explainer';
 import { GALLERY, GALLERY_STRESS, GALLERY_TEXT } from './gallery';
 import { SAMPLE } from './sample';
@@ -35,6 +36,15 @@ export function Root() {
         fps={30}
         durationInFrames={GALLERY_STRESS.totalFrames}
         defaultProps={GALLERY_STRESS as ExplainerProps}
+      />
+      {/* Every Flat Cartoon illustration. */}
+      <Composition
+        id="ArtSheet"
+        component={ArtSheet}
+        width={1080}
+        height={1920}
+        fps={30}
+        durationInFrames={90}
       />
       {/* Long real-world headlines and column titles. */}
       <Composition

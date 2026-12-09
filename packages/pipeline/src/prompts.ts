@@ -4,7 +4,12 @@ import type { Prompt, Settings, Storyboard, VisualType } from '@autozenly/core';
 export const PLAN_PROMPT_VERSION = 'plan-v4';
 
 /** Templates the renderer can draw. */
-export const ENABLED_TEMPLATES = ['clean-light', 'bold-dark', 'chalkboard'] as const;
+export const ENABLED_TEMPLATES = [
+  'clean-light',
+  'bold-dark',
+  'chalkboard',
+  'flat-cartoon',
+] as const;
 
 export const ENABLED_VISUALS = [
   'title_card',

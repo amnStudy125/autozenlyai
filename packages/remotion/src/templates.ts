@@ -29,6 +29,11 @@ export type Template = {
   /** Width of one character relative to the font size, for the display font (sizing estimates). */
   displayCharWidth: number;
   radius: number;
+  /**
+   * Flat Cartoon: scenes sit on a drawn landscape (not a picture), and statement scenes get a
+   * big illustration.
+   */
+  cartoon?: boolean;
   /** Laid over a background picture so the template's text stays readable on it. */
   imageScrim: string;
   caption: {
@@ -54,6 +59,38 @@ const CHALK = "'Caveat', 'Kalam', 'Comic Sans MS', cursive";
 const HAND = "'Kalam', 'Comic Sans MS', cursive";
 
 export const TEMPLATES: Record<string, Template> = {
+  'flat-cartoon': {
+    id: 'flat-cartoon',
+    bg: '#FFF6E5',
+    surface: '#FFF6E5',
+    fg: '#1E2A3A',
+    muted: '#4B5563',
+    accent: '#C2410C',
+    onAccent: '#FFFFFF',
+    onMuted: '#FFFFFF',
+    card: '#FFFFFF',
+    cardBorder: '#F1D9B5',
+    borderStyle: 'solid',
+    fontDisplay: SANS,
+    fontBody: SANS,
+    fontNumeric: SANS,
+    numericScale: 1,
+    displayWeight: 900,
+    displayCharWidth: 0.58,
+    radius: 44,
+    cartoon: true,
+    imageScrim: 'transparent',
+    caption: {
+      bg: '#1E2A3A',
+      fg: '#FFFFFF',
+      highlight: '#FFC53D',
+      uppercase: false,
+      size: 60,
+      shadow: '0 10px 0 rgba(30,42,58,0.18)',
+      style: 'pop',
+      onHighlight: '#1E2A3A',
+    },
+  },
   'clean-light': {
     id: 'clean-light',
     bg: '#F7F6F2',

@@ -15,6 +15,7 @@ import {
   useVideoConfig,
 } from 'remotion';
 import { Captions } from './Captions';
+import { CARTOON_STATEMENT_TYPES, CartoonBackground, CartoonStatement } from './cartoon/Cartoon';
 import { loadFonts } from './fonts';
 import { captionTickFrames, TICK_VOLUME } from './kinetic';
 import { drift, exitOpacity, kenBurns } from './motion';
@@ -93,7 +94,10 @@ function Background({
 
 function SceneView({ scene, t, fadeOut }: { scene: SceneData; t: Template; fadeOut: boolean }) {
   const frame = useCurrentFrame();
-  const Component = COMPONENTS[scene.visual.type] ?? BigStatement;
+  const Component =
+    t.cartoon && CARTOON_STATEMENT_TYPES.has(scene.visual.type)
+      ? CartoonStatement
+      : (COMPONENTS[scene.visual.type] ?? BigStatement);
   return (
     <AbsoluteFill
       style={{
@@ -209,7 +213,9 @@ export function Explainer(props: ExplainerProps) {
             name={`${scene.id} · ${scene.visual.type}${into ? ` · ${into}` : ''}`}
           >
             <TransitionLayer into={into} out={out} durationFrames={scene.durationFrames} t={t}>
-              {withAssets && scene.imageKey ? (
+              {t.cartoon ? (
+                <CartoonBackground index={index} durationFrames={scene.durationFrames} />
+              ) : withAssets && scene.imageKey ? (
                 <Background
                   src={staticFile(`${props.assetBase}/${scene.imageKey}`)}
                   scene={scene}

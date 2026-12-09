@@ -182,7 +182,7 @@ export const Settings = z.object({
   lengthSec: z.union([z.literal(30), z.literal(60), z.literal(90)]),
   tone: z.enum(['simple', 'professional', 'fun']),
   level: z.enum(['beginner', 'intermediate']),
-  templateId: z.enum(['clean-light', 'bold-dark', 'chalkboard']),
+  templateId: z.enum(['clean-light', 'bold-dark', 'chalkboard', 'flat-cartoon']),
   voiceId: z.string().min(1),
   voiceModel: z.string().min(1),
   voiceSpeed: z.number().min(0.8).max(1.2),
