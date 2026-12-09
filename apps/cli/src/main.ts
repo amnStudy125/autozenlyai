@@ -42,7 +42,10 @@ function withSettings(cmd: Command): Command {
     .addOption(new Option('--tone <tone>').choices(['simple', 'professional', 'fun']))
     .addOption(new Option('--level <level>').choices(['beginner', 'intermediate']))
     .addOption(new Option('--template <id>').choices(['clean-light', 'bold-dark', 'chalkboard']))
-    .option('--voice <name>', 'ElevenLabs voice name or id')
+    .option(
+      '--voice <name>',
+      'ElevenLabs voice name or id (the free Kokoro voice uses its own default voices)',
+    )
     .addOption(
       new Option('--music <mood>').choices(['calm', 'upbeat', 'inspiring', 'tech', 'none']),
     )
