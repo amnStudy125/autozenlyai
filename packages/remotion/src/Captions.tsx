@@ -1,19 +1,26 @@
 import type { RenderInput } from '@autozenly/core';
 import { useCurrentFrame } from 'remotion';
+import { captionStyle, currentWord, wordMotion } from './kinetic';
 import { SAFE, type Template } from './templates';
 
 type Line = RenderInput['captions'][number];
 
-/** One caption line at a time, inside the safe zone, current word highlighted. */
-export function Captions({ lines, t }: { lines: Line[]; t: Template }) {
+/**
+ * One caption line at a time, inside the safe zone. Words appear as they are spoken, each with
+ * the template's animation (hook lines slam in), and the spoken word is highlighted.
+ */
+export function Captions({ lines, t, hookEnd }: { lines: Line[]; t: Template; hookEnd: number }) {
   const frame = useCurrentFrame();
   const line = lines.find((l) => frame >= l.fromFrame && frame < l.toFrame);
   if (!line) return null;
-  const current = line.words.reduce((idx, w, i) => (frame >= w.frame ? i : idx), 0);
+  const style = captionStyle(t.caption.style, line.fromFrame < hookEnd);
+  const current = currentWord(line, frame);
   const keyed = line.words.map((w, i) => ({ w, i, key: `${line.fromFrame}-${i}` }));
   const chars = line.words.reduce((n, w) => n + w.text.length + 1, 0);
-  // Shrink long override lines before they would wrap; never below 44 px.
-  const size = Math.max(44, Math.min(t.caption.size, Math.floor(1700 / Math.max(chars, 1))));
+  // Shrink long override lines before they would wrap; never below 44 px. Hook lines are bigger.
+  const base = style === 'slam' ? Math.round(t.caption.size * 1.15) : t.caption.size;
+  const size = Math.max(44, Math.min(base, Math.floor(1700 / Math.max(chars, 1))));
+  const pill = style !== 'box';
   return (
     <div
       style={{
@@ -27,28 +34,51 @@ export function Captions({ lines, t }: { lines: Line[]; t: Template }) {
     >
       <div
         style={{
-          background: t.caption.bg,
+          background: pill ? t.caption.bg : 'transparent',
           color: t.caption.fg,
           borderRadius: 999,
-          padding: '18px 40px',
+          padding: pill ? '18px 40px' : '8px 0',
           fontFamily: t.fontBody,
           fontWeight: 800,
           fontSize: size,
           lineHeight: 1.2,
           textTransform: t.caption.uppercase ? 'uppercase' : 'none',
-          boxShadow: t.caption.shadow,
+          boxShadow: pill ? t.caption.shadow : 'none',
           textAlign: 'center',
+          // Without the pill, an outline keeps the words readable over any picture.
+          textShadow: pill ? undefined : '0 4px 18px rgba(0,0,0,0.55), 0 0 3px rgba(0,0,0,0.9)',
         }}
       >
-        {keyed.map(({ w, i, key }) => (
-          <span
-            key={key}
-            style={{ color: i === current || w.highlight ? t.caption.highlight : undefined }}
-          >
-            {i > 0 ? ' ' : ''}
-            {w.text}
-          </span>
-        ))}
+        {keyed.map(({ w, i, key }) => {
+          const { opacity, scale } = wordMotion(style, frame - w.frame);
+          const spoken = i === current;
+          const boxed = style === 'box' && spoken;
+          return (
+            <span key={key}>
+              {i > 0 ? ' ' : ''}
+              <span
+                style={{
+                  display: 'inline-block',
+                  opacity,
+                  transform: `scale(${scale.toFixed(4)})`,
+                  transformOrigin: '50% 70%',
+                  color: boxed
+                    ? t.caption.onHighlight
+                    : spoken || w.highlight
+                      ? t.caption.highlight
+                      : undefined,
+                  background: boxed ? t.caption.highlight : undefined,
+                  borderRadius: boxed ? 14 : undefined,
+                  padding: boxed ? '0 10px' : undefined,
+                  margin: boxed ? '0 -4px' : undefined,
+                  textShadow: boxed ? 'none' : undefined,
+                }}
+              >
+                {w.text}
+              </span>
+            </span>
+          );
+        })}
       </div>
     </div>
   );

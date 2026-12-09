@@ -79,10 +79,27 @@ function pop(n: number): Float32Array {
   return out;
 }
 
+function tick(n: number): Float32Array {
+  const out = new Float32Array(n);
+  const rnd = noise(3);
+  const bp = bandPass(1.2);
+  let phase = 0;
+  for (let i = 0; i < n; i++) {
+    const p = i / n;
+    // A soft woody click: a quick high blip with a breath of filtered noise on its attack.
+    const freq = 1400 + 600 * Math.exp(-p * 12);
+    phase += (2 * Math.PI * freq) / SFX_SAMPLE_RATE;
+    const env = Math.min(1, i / (SFX_SAMPLE_RATE * 0.002)) * Math.exp(-p * 9);
+    out[i] = (0.8 * Math.sin(phase) + 0.35 * bp(rnd(), 3000) * Math.exp(-p * 20)) * env;
+  }
+  return out;
+}
+
 const MAKERS: Record<SfxName, { seconds: number; make: (n: number) => Float32Array }> = {
   whoosh: { seconds: 0.55, make: whoosh },
   swish: { seconds: 0.32, make: swish },
   pop: { seconds: 0.18, make: pop },
+  tick: { seconds: 0.07, make: tick },
 };
 
 /** Scales to a -3 dBFS peak and fades the last 5 ms, so there is no click at the end. */

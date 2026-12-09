@@ -1,10 +1,11 @@
-# Transition sound effects: credits and licence
+# Sound effects (scene changes and captions): credits and licence
 
 | File         | Used for                         | Source                                  | Licence                         |
 | ------------ | -------------------------------- | --------------------------------------- | ------------------------------- |
 | `whoosh.wav` | push, slide and diagonal changes | Made in this repo by `src/sfx-synth.ts` | Our own work (no licence terms) |
 | `swish.wav`  | wipe and blur changes            | Made in this repo by `src/sfx-synth.ts` | Our own work (no licence terms) |
 | `pop.wav`    | zoom and iris changes            | Made in this repo by `src/sfx-synth.ts` | Our own work (no licence terms) |
+| `tick.wav`   | key caption words                | Made in this repo by `src/sfx-synth.ts` | Our own work (no licence terms) |
 
 None of these files came from a sound library. They are synthesised from seeded noise and sine
 waves by our own code, the same way the built-in background music is made

@@ -16,6 +16,7 @@ import {
 } from 'remotion';
 import { Captions } from './Captions';
 import { loadFonts } from './fonts';
+import { captionTickFrames, TICK_VOLUME } from './kinetic';
 import { drift, exitOpacity, kenBurns } from './motion';
 import { BarChart } from './scenes/BarChart';
 import { BigNumber } from './scenes/BigNumber';
@@ -245,7 +246,21 @@ export function Explainer(props: ExplainerProps) {
             );
           })
         : null}
-      <Captions lines={props.captions} t={t} />
+      {withAssets
+        ? captionTickFrames(
+            props.captions,
+            props.scenes.map((s) => s.fromFrame),
+          ).map((f) => (
+            <Sequence key={`tick-${f}`} from={f} durationInFrames={6} layout="none" name="tick">
+              <Audio src={staticFile(SFX_FILES.tick)} volume={TICK_VOLUME} />
+            </Sequence>
+          ))
+        : null}
+      <Captions
+        lines={props.captions}
+        t={t}
+        hookEnd={props.scenes[1]?.fromFrame ?? props.totalFrames}
+      />
       {withAssets && props.music ? (
         <Music
           bed={props.music}

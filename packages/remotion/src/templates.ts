@@ -38,6 +38,13 @@ export type Template = {
     uppercase: boolean;
     size: number;
     shadow: string;
+    /**
+     * How words come in: "pop" (each word pops up inside the pill as it is spoken) or "box" (no
+     * pill; the spoken word sits in a highlight-colored box). Hook lines always "slam" in.
+     */
+    style: 'pop' | 'box';
+    /** Text color on the highlight box ("box" style). */
+    onHighlight: string;
   };
 };
 
@@ -76,6 +83,8 @@ export const TEMPLATES: Record<string, Template> = {
       uppercase: false,
       size: 60,
       shadow: '0 8px 30px rgba(0,0,0,0.08)',
+      style: 'pop',
+      onHighlight: '#FFFFFF',
     },
   },
   'bold-dark': {
@@ -106,6 +115,8 @@ export const TEMPLATES: Record<string, Template> = {
       uppercase: true,
       size: 58,
       shadow: '0 8px 30px rgba(0,0,0,0.45)',
+      style: 'box',
+      onHighlight: '#0D0E12',
     },
   },
   chalkboard: {
@@ -138,6 +149,8 @@ export const TEMPLATES: Record<string, Template> = {
       uppercase: false,
       size: 62,
       shadow: '0 8px 30px rgba(0,0,0,0.35)',
+      style: 'pop',
+      onHighlight: '#14221B',
     },
   },
 };

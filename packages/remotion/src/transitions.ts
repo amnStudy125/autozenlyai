@@ -21,7 +21,8 @@ export type TransitionKind = (typeof TRANSITION_KINDS)[number];
 /** 0.4 s at 30 fps. */
 export const TRANSITION_FRAMES = 12;
 
-export type SfxName = 'whoosh' | 'swish' | 'pop';
+/** Scene-change sounds, plus the soft tick under key caption words. */
+export type SfxName = 'whoosh' | 'swish' | 'pop' | 'tick';
 
 /** The sound effect for each transition: moves whoosh, wipes swish, reveals pop. */
 export const TRANSITION_SFX: Record<TransitionKind, SfxName> = {
@@ -39,13 +40,14 @@ export const SFX_FILES: Record<SfxName, string> = {
   whoosh: 'sfx/whoosh.wav',
   swish: 'sfx/swish.wav',
   pop: 'sfx/pop.wav',
+  tick: 'sfx/tick.wav',
 };
 
 /** Effect loudness (0–1); the voice plays at 1, so the effect sits well under it. */
 export const SFX_VOLUME = 0.28;
 
 /** Frames the effect starts before the cut, so its loudest moment lands on the transition. */
-export const SFX_LEAD_FRAMES: Record<SfxName, number> = { whoosh: 4, swish: 3, pop: 0 };
+export const SFX_LEAD_FRAMES: Record<SfxName, number> = { whoosh: 4, swish: 3, pop: 0, tick: 0 };
 
 /** FNV-1a hash, so the same storyboard always gets the same transitions. */
 function hash(text: string): number {

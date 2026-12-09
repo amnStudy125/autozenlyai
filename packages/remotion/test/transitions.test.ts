@@ -93,7 +93,7 @@ describe('sound effects', () => {
     for (const name of Object.keys(SFX_FILES) as SfxName[]) {
       const s = synthSfx(name);
       const seconds = s.length / SFX_SAMPLE_RATE;
-      expect(seconds, name).toBeGreaterThan(0.1);
+      expect(seconds, name).toBeGreaterThan(0.05);
       expect(seconds, name).toBeLessThan(0.8);
       const peak = s.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
       expect(peak, name).toBeCloseTo(0.708, 2);
