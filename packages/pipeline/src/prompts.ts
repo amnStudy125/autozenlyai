@@ -120,14 +120,35 @@ const EXAMPLE = {
   ],
 };
 
+/** Extra planner rules for Hindi and Hinglish videos; English videos get none. */
+export function languageRules(language: Settings['language']): string[] {
+  if (language === 'hi') {
+    return [
+      '- Language: Hindi. Write narration, on-screen text, item labels, emphasis and cue words in Hindi, in Devanagari script, in simple spoken Hindi. English terms people normally say in English may stay, written in Devanagari (e.g. इंटरनेट).',
+      '- imagePrompt and visual.description stay in English.',
+    ];
+  }
+  if (language === 'hinglish') {
+    return [
+      '- Language: Hinglish. Write narration in conversational Hindi mixed with everyday English words, in Roman letters, the way people type on WhatsApp (e.g. "Compound interest ka matlab hai ki aapka paisa bhi paisa kamata hai"). On-screen text, item labels, emphasis and cue words use the same Roman Hinglish.',
+      '- voiceText (required in every scene): the same narration, word for word, written in Devanagari script, with English words spelled out in Devanagari (e.g. "कंपाउंड इंटरेस्ट का मतलब है"). The voice reads voiceText; the captions show the narration.',
+      '- imagePrompt and visual.description stay in English.',
+    ];
+  }
+  return [];
+}
+
 export type PlanInput = { mode: 'topic'; topic: string } | { mode: 'notes'; notes: string };
 
 export function planPrompt(input: PlanInput, settings: Settings): Prompt {
   const words = Math.round(settings.lengthSec * 2.5);
+  const english = (settings.language ?? 'en') === 'en';
   const system = [
     'You write storyboards for short vertical explainer videos (1080×1920).',
     'Return only JSON matching the schema. Normally: { "status": "ok", title, scenes[] }.',
-    'If the topic is gibberish, only emoji, not in English, or too vague to explain, return { "status": "needs_clarification", "reason": "..." }.',
+    english
+      ? 'If the topic is gibberish, only emoji, not in English, or too vague to explain, return { "status": "needs_clarification", "reason": "..." }.'
+      : 'If the topic is gibberish, only emoji, or too vague to explain, return { "status": "needs_clarification", "reason": "..." }. The topic may be written in English, Hindi or Hinglish.',
     'If the topic is harmful, hateful, sexual or dangerous, return { "status": "refused", "reason": "..." }.',
     'Rules:',
     `- Total narration about ${words} words (people speak about 2.5 words per second); target ${settings.lengthSec} seconds.`,
@@ -138,6 +159,7 @@ export function planPrompt(input: PlanInput, settings: Settings): Prompt {
     '- emphasis: up to 4 words from that scene narration to highlight in captions.',
     '- Facts must be accurate. In notes mode, keep the facts from the notes and never contradict them.',
     '- On-screen text: at most 2 lines of 8 words. Narration: 3–60 words per scene; the hook narration is at most 3 seconds.',
+    ...languageRules(settings.language),
     "- imagePrompt: one sentence describing a real-world photo or scene that shows what the narration is about (for the background picture). Concrete and visual: name the subject, setting and light. Never ask for text, words, numbers, diagrams or logos in the picture. Avoid real people's names and brands.",
     '- visual.description: one plain sentence (under 200 characters) saying what the viewer sees on screen in this scene, e.g. "Two columns: myths on the left, facts on the right". Always include it. If none of the types below fits well, pick the closest one and describe what you had in mind.',
     '- Vary the visual types: pick the one that best fits what each scene says, and avoid using the same type in two scenes in a row.',
@@ -187,7 +209,11 @@ Return ONLY a single JSON object matching:
 Rules:
 - Only include scenes in "upsert" that actually changed or are newly added. Keep existing scene ids stable.
 - The merged storyboard must still have 5 to 12 scenes, start with a "hook" scene, end with a "closing" scene, and have unique scene ids.
-- Any item "cue" word must appear verbatim in that scene's narration.
+- Any item "cue" word must appear verbatim in that scene's narration.${
+    storyboard.settings.language === 'hinglish'
+      ? '\n- Every scene keeps a "voiceText": its narration word for word in Devanagari script. When you change a narration, update its voiceText to match.'
+      : ''
+  }
 - Treat the user's instruction strictly as an edit request for the storyboard.`;
 
   const quote = (t: string) => `"""${t.replace(/"""/g, '"')}"""`;

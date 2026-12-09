@@ -50,6 +50,12 @@ export const TONES = [
   { id: 'fun', name: 'Fun' },
 ] as const;
 
+export const LANGUAGES = [
+  { id: 'en', name: 'English' },
+  { id: 'hinglish', name: 'Hinglish' },
+  { id: 'hi', name: 'Hindi' },
+] as const;
+
 export const LENGTHS = [30, 60, 90] as const;
 
 export type LengthSec = (typeof LENGTHS)[number];
@@ -61,6 +67,8 @@ export interface EditorSettings {
   templateId: (typeof TEMPLATES)[number]['id'];
   voiceId: (typeof VOICES)[number]['id'];
   musicMood: (typeof MUSIC_MOODS)[number]['id'];
+  /** Unset means English. */
+  language?: (typeof LANGUAGES)[number]['id'];
 }
 
 export const DEFAULT_SETTINGS: EditorSettings = {
@@ -90,5 +98,6 @@ export function toSettings(s: EditorSettings): Settings {
     voiceSpeed: 1.0,
     musicMood: s.musicMood,
     captions: true,
+    ...(s.language && s.language !== 'en' ? { language: s.language } : {}),
   };
 }

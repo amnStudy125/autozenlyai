@@ -62,6 +62,8 @@ USER worker
 ENV NODE_ENV=production
 ENV AUTOZENLY_ROOT=/app
 ENV AUTOZENLY_PROJECTS_DIR=/app/projects
+# The free Kokoro voice isn't in this image yet, so cloud videos keep the ElevenLabs voice.
+ENV AUTOZENLY_VOICE_PROVIDER=elevenlabs
 # tini is PID 1: it passes SIGTERM to the worker and reaps leftover Chrome processes.
 # The worker runs as plain node (no pnpm wrapper) so it gets the signal directly. On SIGTERM it
 # stops the current job, marks it failed (WORKER_STOPPED) and exits within a few seconds.

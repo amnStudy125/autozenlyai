@@ -33,6 +33,7 @@ type SettingsOpts = {
   voice?: string;
   music?: string;
   model?: string;
+  language?: string;
 };
 
 function withSettings(cmd: Command): Command {
@@ -45,7 +46,13 @@ function withSettings(cmd: Command): Command {
     .addOption(
       new Option('--music <mood>').choices(['calm', 'upbeat', 'inspiring', 'tech', 'none']),
     )
-    .option('--model <id>', 'ElevenLabs model id');
+    .option('--model <id>', 'ElevenLabs model id')
+    .addOption(
+      new Option(
+        '--language <lang>',
+        'video language (hinglish = Roman Hindi with English)',
+      ).choices(['en', 'hi', 'hinglish']),
+    );
 }
 
 function buildSettings(o: SettingsOpts, envModel: string): Settings {
@@ -64,6 +71,7 @@ function buildSettings(o: SettingsOpts, envModel: string): Settings {
     ...(o.voice && { voiceId: o.voice }),
     ...(o.music && { musicMood: o.music }),
     ...(o.model && { voiceModel: o.model }),
+    ...(o.language && o.language !== 'en' && { language: o.language }),
   });
 }
 

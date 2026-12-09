@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import {
   DeepgramTranscriber,
   ElevenLabsTTS,
+  EstimateTranscriber,
   FakeImageGen,
   FakeLLM,
   FakeTranscriber,
@@ -10,6 +11,7 @@ import {
   FolderMusicLibrary,
   GeminiLLM,
   HiggsfieldImageGen,
+  KokoroTTS,
   LocalStorage,
   OpenRouterLLM,
 } from '@autozenly/adapters';
@@ -45,6 +47,12 @@ function withVoiceCap(tts: TTS): TTS {
   return cap === undefined ? tts : new CappedTTS(tts, cap);
 }
 
+function voice(env: Env): TTS {
+  if (env.offline && !env.offlineKokoro) return new FakeTTS(env.offlineCredits);
+  if (env.voiceProvider === 'kokoro') return new KokoroTTS({ python: env.kokoroPython });
+  return withVoiceCap(new ElevenLabsTTS({ apiKey: env.elevenKey ?? '' }));
+}
+
 export function buildContext(env: Env, projectDir: string, log: pino.Logger): Context {
   return {
     llm: env.offline
@@ -56,12 +64,14 @@ export function buildContext(env: Env, projectDir: string, log: pino.Logger): Co
             keyName: env.openrouterKeyName,
           })
         : new GeminiLLM({ apiKey: env.geminiKey ?? '', model: env.geminiModel }),
-    tts: env.offline
-      ? new FakeTTS(env.offlineCredits)
-      : withVoiceCap(new ElevenLabsTTS({ apiKey: env.elevenKey ?? '' })),
+    tts: voice(env),
     stt: env.offline
-      ? new FakeTranscriber()
-      : new DeepgramTranscriber({ apiKey: env.deepgramKey ?? '' }),
+      ? env.offlineKokoro
+        ? new EstimateTranscriber()
+        : new FakeTranscriber()
+      : env.deepgramKey
+        ? new DeepgramTranscriber({ apiKey: env.deepgramKey })
+        : new EstimateTranscriber(),
     images: imageSource(env),
     music: new FolderMusicLibrary(env.musicDir),
     storage: new LocalStorage(projectDir),

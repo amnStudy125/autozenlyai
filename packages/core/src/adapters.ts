@@ -24,10 +24,18 @@ export interface LLM {
 export type VoiceRef = { id: string };
 
 export interface TTS {
+  /** Which provider made the audio, so switching providers makes new audio. Unset = ElevenLabs. */
+  readonly providerId?: string;
   synthesize(
     text: string,
     voice: VoiceRef,
-    opts: { model: string; speed: number; signal?: AbortSignal },
+    opts: {
+      model: string;
+      speed: number;
+      /** The video's language; providers that pick their own voice per language use it. */
+      language?: 'en' | 'hi' | 'hinglish';
+      signal?: AbortSignal;
+    },
   ): Promise<TTSResult>;
   /**
    * Characters used and allowed in the current billing period, or null when the provider or key

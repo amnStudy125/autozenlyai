@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_SETTINGS,
   type EditorSettings,
+  LANGUAGES,
   LENGTHS,
   MUSIC_MOODS,
   TEMPLATES,
@@ -443,7 +444,8 @@ export function ProjectEditor() {
       const tone = TONES.some((t) => t.id === sb.settings.tone)
         ? (sb.settings.tone as EditorSettings['tone'])
         : prev.tone;
-      return { lengthSec, templateId, voiceId, musicMood, tone };
+      const language = sb.settings.language ?? 'en';
+      return { lengthSec, templateId, voiceId, musicMood, tone, language };
     });
   }
 
@@ -680,6 +682,25 @@ export function ProjectEditor() {
                   {MUSIC_MOODS.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="editor-opt">
+                <span className="editor-opt-label">Language</span>
+                <select
+                  value={settings.language ?? 'en'}
+                  onChange={(e) =>
+                    setSettings((s) => ({
+                      ...s,
+                      language: e.target.value as EditorSettings['language'],
+                    }))
+                  }
+                >
+                  {LANGUAGES.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
                     </option>
                   ))}
                 </select>

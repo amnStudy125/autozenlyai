@@ -220,13 +220,13 @@ async function makeSteps(
   const voices = await run('voice', async () => {
     if (force.has('voice')) {
       for (const s of storyboard.scenes) {
-        await ctx.storage.delete(voiceMetaKey(s, storyboard.settings));
+        await ctx.storage.delete(voiceMetaKey(s, storyboard.settings, ctx.tts.providerId));
       }
     }
     const warnings: string[] = [];
     let needed = 0;
     for (const s of storyboard.scenes) {
-      if (!(await ctx.storage.exists(voiceMetaKey(s, storyboard.settings)))) {
+      if (!(await ctx.storage.exists(voiceMetaKey(s, storyboard.settings, ctx.tts.providerId)))) {
         needed += voiceText(s).length;
       }
     }
@@ -258,11 +258,15 @@ async function makeSteps(
   const timings = await run('timing', async () => {
     const map = new Map<string, SceneTiming>();
     let made = 0;
+    let fromText = 0;
     const estimated: string[] = [];
     for (const [i, scene] of storyboard.scenes.entries()) {
       const voice = voices[i] as VoiceMeta;
-      const res = await timeScene(ctx, scene, voice, force.has('timing'));
-      if (!res.skipped && !res.fallback) {
+      const res = await timeScene(ctx, scene, voice, force.has('timing'), {
+        language: storyboard.settings.language ?? 'en',
+      });
+      if (!res.skipped && res.estimated) fromText++;
+      else if (!res.skipped && !res.fallback) {
         made++;
         state.usage.sttSec += voice.durationMs / 1000;
       }
@@ -271,7 +275,9 @@ async function makeSteps(
     }
     progress(
       'timing',
-      `${made} scene(s) transcribed, ${storyboard.scenes.length - made - estimated.length} cached, ${estimated.length} estimated`,
+      fromText
+        ? `${fromText} scene(s) timed from the text (free), ${storyboard.scenes.length - fromText} cached`
+        : `${made} scene(s) transcribed, ${storyboard.scenes.length - made - estimated.length} cached, ${estimated.length} estimated`,
     );
     const warnings: string[] = [];
     if (estimated.length) {

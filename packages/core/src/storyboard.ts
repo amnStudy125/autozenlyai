@@ -76,17 +76,26 @@ export const SceneFields = z.object({
   emphasis: z.array(z.string()).max(4).default([]),
   /** What the background picture shows; scenes without one fall back to their narration. */
   imagePrompt: z.string().trim().min(3).max(400).optional(),
+  /**
+   * What the voice reads, when it differs from the narration (the captions). Hinglish narration is
+   * in Roman letters for the captions, and its voiceText is the same words in Devanagari, which
+   * the free Hindi voice pronounces correctly.
+   */
+  voiceText: z.string().trim().min(3).max(800).optional(),
   estDurationSec: z.number().positive(),
 });
 
 /** Lowercase word tokens with punctuation stripped, used to check cue words. */
 export function narrationTokens(text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/[\u2018\u2019\u02BC]/g, "'") // curly apostrophes → straight
-    .replace(/[^\p{L}\p{N}\s']/gu, ' ') // hyphens split words: "AI-powered" → ai, powered
-    .split(/\s+/)
-    .filter(Boolean);
+  return (
+    text
+      .toLowerCase()
+      .replace(/[\u2018\u2019\u02BC]/g, "'") // curly apostrophes → straight
+      // Marks (\p{M}) stay: Devanagari vowel signs are marks, and words must not split at them.
+      .replace(/[^\p{L}\p{M}\p{N}\s']/gu, ' ') // hyphens split words: "AI-powered" → ai, powered
+      .split(/\s+/)
+      .filter(Boolean)
+  );
 }
 
 export const Scene = SceneFields.superRefine((scene, ctx) => {
@@ -165,6 +174,10 @@ export const Scene = SceneFields.superRefine((scene, ctx) => {
 });
 export type Scene = z.infer<typeof Scene>;
 
+/** The video's language: English, Hindi (Devanagari) or Hinglish (Roman Hindi mixed with English). */
+export const Language = z.enum(['en', 'hi', 'hinglish']);
+export type Language = z.infer<typeof Language>;
+
 export const Settings = z.object({
   lengthSec: z.union([z.literal(30), z.literal(60), z.literal(90)]),
   tone: z.enum(['simple', 'professional', 'fun']),
@@ -175,6 +188,8 @@ export const Settings = z.object({
   voiceSpeed: z.number().min(0.8).max(1.2),
   musicMood: z.enum(['calm', 'upbeat', 'inspiring', 'tech', 'none']),
   captions: z.boolean(),
+  /** Unset means English, so older storyboards stay valid. */
+  language: Language.optional(),
 });
 export type Settings = z.infer<typeof Settings>;
 
@@ -208,6 +223,17 @@ export const Storyboard = z
         code: 'custom',
         path: ['scenes', sb.scenes.length - 1, 'role'],
         message: 'the last scene must be the closing',
+      });
+    }
+    if (sb.settings.language === 'hinglish') {
+      sb.scenes.forEach((s, i) => {
+        if (!s.voiceText) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['scenes', i, 'voiceText'],
+            message: 'Hinglish scenes need a voiceText: the narration written in Devanagari',
+          });
+        }
       });
     }
     const ids = new Set(sb.scenes.map((s) => s.id));

@@ -1,6 +1,7 @@
 import {
   DEFAULT_SETTINGS,
   type EditorSettings,
+  LANGUAGES,
   LENGTHS,
   MUSIC_MOODS,
   TEMPLATES,
@@ -29,7 +30,10 @@ export function sanitizeSettings(raw: unknown, fallback = DEFAULT_SETTINGS): Edi
   const tone = TONES.some((t) => t.id === r.tone)
     ? (r.tone as EditorSettings['tone'])
     : fallback.tone;
-  return { lengthSec, templateId, voiceId, musicMood, tone };
+  const language = LANGUAGES.some((l) => l.id === r.language)
+    ? (r.language as EditorSettings['language'])
+    : fallback.language;
+  return { lengthSec, templateId, voiceId, musicMood, tone, ...(language ? { language } : {}) };
 }
 
 export function loadPreferences(): EditorSettings {

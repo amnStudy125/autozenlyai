@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { config } from 'dotenv';
 
@@ -23,6 +24,12 @@ export type LLMProvider = 'gemini' | 'openrouter';
 /** Where scene background pictures come from. Stock-photo sources plug in here later. */
 export type ImageProvider = 'higgsfield' | 'none';
 
+/** Who speaks the narration: the free local Kokoro voice, or ElevenLabs (paid). */
+export type VoiceProvider = 'kokoro' | 'elevenlabs';
+
+/** Where the voice-trial setup puts the Kokoro venv; KOKORO_PYTHON overrides it. */
+export const DEFAULT_KOKORO_PYTHON = join(homedir(), 'autozenly-tts', '.venv', 'bin', 'python');
+
 /** Recommended OpenRouter model for writing storyboards; override with OPENROUTER_MODEL. */
 export const DEFAULT_OPENROUTER_MODEL = 'anthropic/claude-sonnet-5.5';
 
@@ -37,6 +44,13 @@ export type Env = {
   geminiModel: string;
   elevenKey?: string;
   elevenModel: string;
+  voiceProvider: VoiceProvider;
+  /**
+   * Offline runs use the silent stand-in voice, unless AUTOZENLY_VOICE_PROVIDER=kokoro is set
+   * explicitly: Kokoro is free, so it can speak offline runs too.
+   */
+  offlineKokoro: boolean;
+  kokoroPython?: string;
   deepgramKey?: string;
   imageProvider: ImageProvider;
   /** Set when only one of the two Higgsfield keys is in .env, so pictures stay off. */
@@ -100,6 +114,15 @@ export function readEnv(offline: boolean): Env {
       : hfId && hfSecret
         ? 'higgsfield'
         : 'none';
+  const namedVoice = (e.AUTOZENLY_VOICE_PROVIDER || '').trim().toLowerCase();
+  if (namedVoice && namedVoice !== 'kokoro' && namedVoice !== 'elevenlabs') {
+    throw new Error(
+      `AUTOZENLY_VOICE_PROVIDER must be "kokoro" or "elevenlabs", not "${namedVoice}".`,
+    );
+  }
+  const kokoroPython =
+    e.KOKORO_PYTHON?.trim() ||
+    (existsSync(DEFAULT_KOKORO_PYTHON) ? DEFAULT_KOKORO_PYTHON : undefined);
   const resolution = (e.HIGGSFIELD_IMAGE_RESOLUTION || '1k').trim().toLowerCase();
   return {
     offline: offline || e.AUTOZENLY_OFFLINE === '1',
@@ -111,6 +134,9 @@ export function readEnv(offline: boolean): Env {
     geminiModel: e.GEMINI_MODEL || 'gemini-3.8-flash',
     elevenKey: e.ELEVENLABS_API_KEY || undefined,
     elevenModel: e.ELEVENLABS_MODEL || 'eleven_flash_v2_5',
+    voiceProvider: (namedVoice as VoiceProvider) || 'kokoro',
+    offlineKokoro: namedVoice === 'kokoro',
+    kokoroPython,
     deepgramKey: e.DEEPGRAM_API_KEY || undefined,
     imageProvider,
     ...(!namedImages && Boolean(hfId) !== Boolean(hfSecret)
@@ -140,8 +166,9 @@ export function requireKeys(
   const missing = [
     needs.llm && env.llmProvider === 'gemini' && !env.geminiKey && 'GEMINI_API_KEY',
     needs.llm && env.llmProvider === 'openrouter' && !env.openrouterKey && 'OPENROUTER_API_KEY',
-    needs.tts && !env.elevenKey && 'ELEVENLABS_API_KEY',
-    needs.stt && !env.deepgramKey && 'DEEPGRAM_API_KEY',
+    needs.tts && env.voiceProvider === 'elevenlabs' && !env.elevenKey && 'ELEVENLABS_API_KEY',
+    // Without a Deepgram key, caption timings are estimated from the text instead.
+    needs.stt && env.voiceProvider === 'elevenlabs' && !env.deepgramKey && 'DEEPGRAM_API_KEY',
     needs.images && env.imageProvider === 'higgsfield' && !env.higgsfieldKeyId && 'HF_API_KEY_ID',
     needs.images &&
       env.imageProvider === 'higgsfield' &&

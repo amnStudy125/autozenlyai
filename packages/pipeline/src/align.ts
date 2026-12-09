@@ -110,6 +110,38 @@ function interpolate(words: Word[], audioMs: number): Word[] {
 }
 
 /** Last-resort fallback: spread words evenly across the audio. */
+/** Pause weight after a word ending a sentence or clause (in characters' worth of time). */
+const PAUSE_AFTER: [RegExp, number][] = [
+  [/[.!?।]["')\]]*$/, 6],
+  [/[,;:—–-]["')\]]*$/, 3],
+];
+
+/**
+ * Word timings estimated from the text alone, for when nothing transcribes the audio (no
+ * Deepgram key, or a Hindi voice): each word gets time in proportion to its length, plus a pause
+ * after punctuation, spread across the whole clip.
+ */
+export function estimateTimings(script: string, audioMs: number): Word[] {
+  const display = script.split(/\s+/).filter((w) => tokenize(w).length > 0);
+  if (display.length === 0) return [];
+  const weights = display.map((w) => {
+    const letters = tokenize(w).join('').length;
+    const pause = PAUSE_AFTER.find(([re]) => re.test(w))?.[1] ?? 0;
+    return { speak: letters + 2, pause };
+  });
+  const total = weights.reduce((n, w) => n + w.speak + w.pause, 0);
+  const msPer = audioMs / total;
+  let t = 0;
+  return display.map((text, i) => {
+    const w = weights[i] as { speak: number; pause: number };
+    const startMs = Math.round(t);
+    t += w.speak * msPer;
+    const endMs = Math.round(t);
+    t += w.pause * msPer;
+    return { text, startMs, endMs };
+  });
+}
+
 export function evenSpacing(tokens: string[], audioMs: number): Word[] {
   // Accepts display words or a whole script.
   const step = audioMs / Math.max(tokens.length, 1);
