@@ -1,12 +1,13 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EstimateTranscriber, FakeTranscriber, LocalStorage } from '@autozenly/adapters';
+import { EstimateTranscriber, FakeLLM, FakeTranscriber, LocalStorage } from '@autozenly/adapters';
 import { type Context, narrationTokens, type Scene, Storyboard } from '@autozenly/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { estimateTimings } from '../src/align';
 import { DEFAULT_SETTINGS } from '../src/project';
-import { languageRules, planPrompt, revisionPrompt } from '../src/prompts';
+import { ENABLED_VISUALS, languageRules, planPrompt, revisionPrompt } from '../src/prompts';
+import { plan } from '../src/steps/plan';
 import { timeScene } from '../src/steps/timing';
 import { type VoiceMeta, voiceHash, voiceText } from '../src/steps/voice';
 
@@ -141,5 +142,22 @@ describe('Hindi and Hinglish storyboards', () => {
     expect(hi.system).toContain('Devanagari');
     const sb = Storyboard.parse(base('hinglish', 'पैसा भी पैसा कमाता है'));
     expect(revisionPrompt(sb, 'shorter').system).toContain('update its voiceText');
+  });
+});
+
+describe('offline Hinglish planning', () => {
+  it('the stand-in planner writes a voiceText for every scene, so offline Hinglish runs work', async () => {
+    const ctx = { llm: new FakeLLM(), log: silent } as unknown as Context;
+    const sb = await plan(
+      ctx,
+      { mode: 'topic', topic: 'Compound interest' },
+      { ...DEFAULT_SETTINGS, language: 'hinglish' },
+      { enabledVisuals: ENABLED_VISUALS },
+    );
+    expect(sb.scenes.every((s) => Boolean(s.voiceText))).toBe(true);
+    const en = await plan(ctx, { mode: 'topic', topic: 'Tea' }, DEFAULT_SETTINGS, {
+      enabledVisuals: ENABLED_VISUALS,
+    });
+    expect(en.scenes.some((s) => s.voiceText)).toBe(false);
   });
 });

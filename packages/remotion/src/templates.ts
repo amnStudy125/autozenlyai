@@ -41,10 +41,15 @@ export type Template = {
   };
 };
 
-const SANS = "'Inter', 'Helvetica Neue', Arial, sans-serif";
-const GROTESK = "'Space Grotesk', 'Inter', 'Helvetica Neue', Arial, sans-serif";
-const CHALK = "'Caveat', 'Kalam', 'Comic Sans MS', cursive";
-const HAND = "'Kalam', 'Comic Sans MS', cursive";
+/**
+ * Hindi (Devanagari) text falls through to Noto Sans Devanagari: the bundled fonts have no
+ * Devanagari letters, and the cloud worker image installs Noto (fonts-noto-core).
+ */
+const DEVANAGARI = "'Noto Sans Devanagari'";
+const SANS = `'Inter', ${DEVANAGARI}, 'Helvetica Neue', Arial, sans-serif`;
+const GROTESK = `'Space Grotesk', 'Inter', ${DEVANAGARI}, 'Helvetica Neue', Arial, sans-serif`;
+const CHALK = `'Caveat', 'Kalam', ${DEVANAGARI}, 'Comic Sans MS', cursive`;
+const HAND = `'Kalam', ${DEVANAGARI}, 'Comic Sans MS', cursive`;
 
 export const TEMPLATES: Record<string, Template> = {
   'clean-light': {

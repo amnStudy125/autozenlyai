@@ -123,7 +123,13 @@ export class FakeLLM implements LLM {
     const total = scenes.reduce((s, x) => s + x.estDurationSec, 0);
     // Keep the estimate inside ±15% of the target so the resize pass is not triggered.
     for (const s of scenes) s.estDurationSec = +((s.estDurationSec * lengthSec) / total).toFixed(1);
-    return parseJSON(JSON.stringify({ status: 'ok', title: topic.slice(0, 100), scenes }), schema);
+    // Hinglish storyboards need a voiceText per scene; the stand-in reuses the narration.
+    const hinglish = prompt.system.includes('voiceText (required in every scene)');
+    const out = hinglish ? scenes.map((s) => ({ ...s, voiceText: s.narration })) : scenes;
+    return parseJSON(
+      JSON.stringify({ status: 'ok', title: topic.slice(0, 100), scenes: out }),
+      schema,
+    );
   }
 }
 

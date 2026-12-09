@@ -49,6 +49,7 @@ type LiveInfo = {
   missing: string[];
   maxVoiceChars: number;
   voiceModel: string;
+  voiceProvider?: 'kokoro' | 'elevenlabs';
   script: { provider: string; model: string } | null;
 };
 
@@ -649,8 +650,11 @@ export function ProjectEditor() {
                 </select>
               </label>
 
-              <label className="editor-opt">
-                <span className="editor-opt-label">Voice</span>
+              <label
+                className="editor-opt"
+                title="Picks the ElevenLabs voice. The free Kokoro voice uses its own default voices (one for English, one for Hindi and Hinglish)."
+              >
+                <span className="editor-opt-label">Voice (ElevenLabs)</span>
                 <select
                   value={settings.voiceId}
                   onChange={(e) =>
@@ -964,7 +968,9 @@ export function ProjectEditor() {
             </ol>
             <p className="editor-sub">
               {runLive
-                ? 'Live run: real voice and captions. This uses your ElevenLabs and Deepgram credits and takes a few minutes.'
+                ? live?.voiceProvider === 'kokoro'
+                  ? 'Live run: the free Kokoro voice and word-timed captions. No voice credits are used. It takes a few minutes.'
+                  : 'Live run: real voice and captions. This uses your ElevenLabs and Deepgram credits and takes a few minutes.'
                 : 'Offline run with stand-in voice and pictures — no API calls and no credits used. About a minute.'}
             </p>
           </section>

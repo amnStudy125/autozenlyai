@@ -82,10 +82,29 @@ describe('estimateRun and capError', () => {
 
 describe('estimateText', () => {
   it('uses the server estimate and flags runs over the cap', () => {
-    const s = liveStatus({ AUTOZENLY_LIVE: '1', ...KEYS, AUTOZENLY_MAX_VOICE_CHARS: '500' });
+    const s = liveStatus({
+      AUTOZENLY_LIVE: '1',
+      ...KEYS,
+      AUTOZENLY_MAX_VOICE_CHARS: '500',
+      AUTOZENLY_VOICE_PROVIDER: 'elevenlabs',
+    });
     const text = estimateText(estimateRun(sb, s), s);
     expect(text).toContain('about 450 ElevenLabs credits (900 characters)');
     expect(text).toContain('Over the 500-character limit.');
+  });
+
+  it('names the free Kokoro voice instead of ElevenLabs credits when Kokoro speaks', () => {
+    const s = liveStatus({ AUTOZENLY_LIVE: '1', ...KEYS });
+    expect(s.voiceProvider).toBe('kokoro');
+    const text = estimateText(estimateRun(sb, s), s);
+    expect(text).toContain('the free Kokoro voice, no voice credits (900 characters)');
+    expect(text).not.toContain('ElevenLabs');
+    // Hosted runs go to the cloud worker, which still uses ElevenLabs.
+    expect(liveStatus({ VERCEL: '1' }).voiceProvider).toBe('elevenlabs');
+    expect(liveStatus({ AUTOZENLY_RUNNER: 'worker' }).voiceProvider).toBe('elevenlabs');
+    expect(liveStatus({ VERCEL: '1', AUTOZENLY_VOICE_PROVIDER: 'kokoro' }).voiceProvider).toBe(
+      'kokoro',
+    );
   });
 });
 

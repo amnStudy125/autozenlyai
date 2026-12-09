@@ -11,14 +11,14 @@ ENV PATH="$PNPM_HOME:$PATH"
 # pnpm comes from corepack; keep its copy in a fixed folder the non-root user can read.
 ENV COREPACK_HOME="/corepack"
 # Libraries Chrome Headless Shell needs on Debian (see remotion.dev/docs/miscellaneous/linux-dependencies),
-# plus fonts so text and emoji render.
+# plus fonts so text and emoji render (fonts-noto-core has Noto Sans Devanagari for Hindi).
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     ca-certificates \
     libnss3 libdbus-1-3 libatk1.0-0 libatk-bridge2.0-0 libgbm1 libasound2 \
     libxrandr2 libxkbcommon0 libxfixes3 libxcomposite1 libxdamage1 \
     libpango-1.0-0 libcairo2 libcups2 \
-    fonts-dejavu-core fonts-noto-color-emoji \
+    fonts-dejavu-core fonts-noto-color-emoji fonts-noto-core \
     tini \
   && rm -rf /var/lib/apt/lists/*
 RUN corepack enable \
