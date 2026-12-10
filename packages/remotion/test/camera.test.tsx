@@ -17,6 +17,7 @@ import {
   MIN_BEAT_GAP,
   MIN_SHOT_FRAMES,
   shotPlan,
+  WIDE_LAYOUTS,
 } from '../src/camera';
 import { HILLS, SKIES } from '../src/cartoon/Cartoon';
 import { PAPERS } from '../src/documentary/Doc';
@@ -106,5 +107,26 @@ describe('anti-slideshow camera', () => {
       </>,
     );
     expect(html).not.toContain('NaN');
+  });
+
+  it('keeps wide card layouts inside the 80 px side margins and out of the Reels column', () => {
+    expect(WIDE_LAYOUTS.has('comparison')).toBe(true);
+    expect(WIDE_LAYOUTS.has('numbered_steps')).toBe(true);
+    expect(WIDE_LAYOUTS.has('bullet_list')).toBe(true);
+    expect(WIDE_LAYOUTS.has('big_statement')).toBe(false);
+    for (const variant of [0, 1, 2, 3]) {
+      const w = words(0, 300, 8);
+      const shots = shotPlan(300, w, variant);
+      const beats = beatFrames(300, w);
+      for (let f = 0; f < 300; f++) {
+        const c = cameraAt(f, shots, beats, true);
+        // A card from 80 px to 1000 px, scaled about the centre and shifted by x.
+        const left = 540 - 460 * c.scale + c.x;
+        const right = 540 + 460 * c.scale + c.x;
+        expect(left).toBeGreaterThanOrEqual(80 - 1e-9);
+        expect(right).toBeLessThanOrEqual(1000 + 1e-9);
+        expect(c.scale).toBeLessThanOrEqual(1);
+      }
+    }
   });
 });

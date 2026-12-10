@@ -16,7 +16,14 @@ import {
 } from 'remotion';
 import { Backdrop, BeatAccents } from './Backdrop';
 import { Captions } from './Captions';
-import { backgroundTransform, beatFrames, cameraTransform, type Shot, shotPlan } from './camera';
+import {
+  backgroundTransform,
+  beatFrames,
+  cameraTransform,
+  type Shot,
+  shotPlan,
+  WIDE_LAYOUTS,
+} from './camera';
 import type { ArtName } from './cartoon/art';
 import { CARTOON_STATEMENT_TYPES, CartoonBackground, CartoonStatement } from './cartoon/Cartoon';
 import { pickArts } from './cartoon/pick';
@@ -131,7 +138,7 @@ function SceneView({
       style={{
         opacity: fadeOut ? exitOpacity(frame, scene.durationFrames) : 1,
         // The camera: short shots with reframes, a slow push and pan, a punch on each beat.
-        transform: cameraTransform(frame, shots, beats),
+        transform: cameraTransform(frame, shots, beats, WIDE_LAYOUTS.has(scene.visual.type)),
       }}
     >
       {cartoon ? (

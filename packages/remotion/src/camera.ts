@@ -113,24 +113,52 @@ export function shotAt(frame: number, shots: readonly Shot[]): Shot {
   return shots.find((s) => frame >= s.from && frame < s.to) ?? (shots.at(-1) as Shot);
 }
 
-/** The camera at `frame`: scale and offset for the scene's content. */
-export function cameraAt(frame: number, shots: readonly Shot[], beats: readonly number[]) {
+/**
+ * Scene types whose cards span the full safe width (80 px to 1000 px). Zooming in would push
+ * them past the side margins and under the Reels buttons, so their camera never goes above 1x.
+ */
+export const WIDE_LAYOUTS: ReadonlySet<string> = new Set([
+  'bullet_list',
+  'numbered_steps',
+  'process_flow',
+  'comparison',
+  'icon_grid',
+  'timeline',
+  'bar_chart',
+]);
+/** Safe side margin and the frame's centre, in px. */
+const SIDE = 80;
+const HALF = 540;
+
+/**
+ * The camera at `frame`: scale and offset for the scene's content. With `wide`, the shot moves
+ * between 0.955x and 1x instead (a gentle pull back and settle), and the sideways move is
+ * clamped so content that spans the safe width stays inside the 80 px margins.
+ */
+export function cameraAt(
+  frame: number,
+  shots: readonly Shot[],
+  beats: readonly number[],
+  wide = false,
+) {
   const shot = shotAt(frame, shots);
   const t = Math.min(1, Math.max(0, (frame - shot.from) / Math.max(1, shot.to - shot.from)));
   const f = shot.framing;
-  return {
-    scale: f.scale + PUSH * t + PUNCH * beatPulse(frame, beats),
-    x: f.x + f.pan * (t - 0.5) * 24,
-    y: f.y,
-  };
+  const scale = f.scale + PUSH * t + PUNCH * beatPulse(frame, beats);
+  const x = f.x + f.pan * (t - 0.5) * 24;
+  if (!wide) return { scale, x, y: f.y };
+  const s = Math.min(1, 0.955 + (scale - 1) * 0.6);
+  const room = (HALF - SIDE) * (1 - s);
+  return { scale: s, x: Math.max(-room, Math.min(room, x)), y: f.y * 0.5 };
 }
 
 export function cameraTransform(
   frame: number,
   shots: readonly Shot[],
   beats: readonly number[],
+  wide = false,
 ): string {
-  const c = cameraAt(frame, shots, beats);
+  const c = cameraAt(frame, shots, beats, wide);
   return `translate(${c.x.toFixed(2)}px, ${c.y.toFixed(2)}px) scale(${c.scale.toFixed(4)})`;
 }
 
